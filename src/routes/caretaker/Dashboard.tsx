@@ -25,6 +25,7 @@ export default function Dashboard() {
   // Bumped when an approved "Lane noticed" fact changes the profile, so
   // the checklist and insights below re-read fresh data.
   const [refresh, setRefresh] = useState(0)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh is a manual re-read trigger
   const profile = useMemo(() => getActiveProfile(), [refresh])
 
   const data = useMemo(() => {

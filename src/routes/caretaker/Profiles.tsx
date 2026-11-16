@@ -69,7 +69,6 @@ export default function Profiles() {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Eleanor Whitfield"
-              autoFocus
             />
             <Field
               label="What they like to be called"

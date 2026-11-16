@@ -137,7 +137,6 @@ export default function Onboarding() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Robert Miller"
-                  autoFocus
                   autoComplete="off"
                 />
                 <Field

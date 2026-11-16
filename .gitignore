@@ -14,3 +14,11 @@ Thumbs.db
 # Logs
 npm-debug.log*
 *.log
+
+# Test output
+test-results/
+playwright-report/
+coverage/
+
+# TypeScript incremental cache
+*.tsbuildinfo

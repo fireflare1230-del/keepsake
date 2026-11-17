@@ -2,92 +2,92 @@
 
 ## Current phase
 
-Phase 0 (inspect, plan, guardrails) is DONE. Waiting for the owner to approve
-the plan and answer the 3 questions below before Phase 1 starts.
+Phase 1 (data layer + privacy) is DONE and committed. Phase 2 (AI provider)
+is next. Running unattended: Phase 2 → Phase 3 → Phase 9 review, then stop.
+Phases 4-8 are NOT started.
 
 ## Done
 
-- Repo mapped; differences from the brief recorded in `docs/SPEC.md` §1.
-- Docs: `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `CLAUDE.md`, this file.
-- Tooling: Vitest + RTL + jsdom (`vite.config.ts`, `src/test/setup.ts`),
-  Playwright + axe (`playwright.config.ts`, `e2e/smoke.spec.ts`), ESLint 9
-  (`eslint.config.js`), Prettier (`.prettierrc.json`). Scripts in `package.json`.
-- Starter tests on existing code: `src/features/lane/parser.test.ts`,
-  `src/lib/storage.test.ts`, `src/components/MoodPicker.test.tsx`.
-- Lint fixes: removed two `autoFocus` props (`src/routes/Onboarding.tsx`,
-  `src/routes/caretaker/Profiles.tsx`).
-- Outside the repo, in `../.claude/`: agents `scout`, `test-writer`,
-  `a11y-checker`, `reviewer`; Stop hook `hooks/stop-verify.mjs` wired in
-  `settings.json`. Root `../CLAUDE.md` imports `v2/CLAUDE.md`.
-- Baseline, all green: typecheck, lint, 12 unit tests, build, 4 e2e tests
-  (2 iPad sizes, landing page has zero serious/critical axe violations).
+Phase 0: specs, tooling, guardrails (`docs/SPEC.md`, `docs/ARCHITECTURE.md`).
 
-## Phase plan and risks
+Phase 1, all in `src/data/` (import from `src/data/index.ts` only):
 
-1. Data layer + privacy. Risk: migrating real data on the owner's device.
-   Mitigation: old-shape fixtures, copy-then-verify, keep localStorage until
-   verified, automatic plain backup download offered before migrating.
-   Risk: a 4-6 digit PIN is weak as an encryption key; offer a passphrase and
-   say so honestly. Risk: no PIN reset is possible; recovery is the backup file.
-2. AI provider. Risk: request shapes for structured output, effort, and
-   caching may differ from what we expect; verify once against the docs.
-   Risk: the cached prefix may be under Haiku's minimum; measure and pad
-   with stable guidance if needed.
-3. Lane engine. Risk: safety keywords over-trigger ("I fell in love");
-   tune with fixtures and a mild/high split. Risk: SRT timing inside short
-   visits; carry state across visits.
-4. Patient UI. Risk: 888-line `CheckIn.tsx` is replaced, not patched; build
-   new screens beside it, switch the route, then delete the old file.
-   Risk: voice input support differs by browser; always keep buttons + typing.
-5. Caretaker area. Largest phase; may need two sessions (5a builder/people/
-   prompts/settings/onboarding, 5b history/trends/report/sharing).
-6. PWA/offline/performance. Risk: service worker caching stale builds on
-   Pages; use versioned precache + update prompt for the caretaker only.
-7. Deploy. Risk: `base` for `/keepsake/` vs local file use; branch is
-   `master`, the brief says `main`.
-8. Business docs. Risk: overclaiming; cost model must use measured tokens.
-9. Final review and README.
+- `schemas.ts`: zod schemas for every record, each with `schemaVersion` (3).
+- `crypto.ts`: PBKDF2-SHA256 (600,000 rounds, floor 310,000) → wraps a random
+  AES-GCM data key. Key is memory-only and not extractable.
+- `store.ts`: `KeepsakeStore`: validate, encrypt, save/get/list, photos,
+  `importAll`, `exportAll`, `wipe`. States: none / locked / unlocked.
+- `storage/`: `StorageAdapter` + IndexedDB (`idb`) and in-memory versions.
+- `migrations/legacy.ts`: old localStorage shape → new records (pure).
+- `migrations/legacyRunner.ts`: read → one atomic write → verify by reading
+  back → roll back on any mismatch. Old data is left alone until
+  `finishLegacyMigration`. `claimLegacyPin` turns the old PIN into the key.
+- `migrations/legacySource.ts`: reads old photos, clears the old copy.
+- `migrations/recordMigrations.ts`: step-by-step upgrades for future versions.
+- `backup.ts`: encrypted backup (`.keepsake`), plain JSON export, restore
+  (merge or replace, also reads old-app backups), `deleteEverything` (needs
+  the typed phrase "delete everything").
+- CSP: added at build time by `vite.config.ts` (`connect-src` is only
+  `https://api.anthropic.com`). Checked by `e2e/csp.built.spec.ts` against
+  the real build.
+- Removed: Supabase cloud backup (`src/lib/cloud.ts`), YouTube iframe
+  (`src/components/MusicEmbed.tsx` now shows a caretaker-only link), unused
+  Inter/Fraunces fonts.
+- Fixed: daylight-saving streak bug (`src/lib/dates.ts`).
+- Tests: 216 unit tests (195 for the data layer), 6 e2e. All green.
 
 ## Decisions + why
 
-- Remove Supabase cloud backup: it sends life-story data off the device and
-  conflicts with the strict CSP and "data stays on the device". (Needs owner OK.)
-- Remove the YouTube iframe from visits: third-party network + tracking
-  surface. Songs become title/artist + a link only the caretaker opens.
-- Replace recharts with hand-rolled SVG: cuts roughly 100 kB gzipped.
-- 4 moods replace 5; old values kept as `legacyMood` so nothing is lost.
-- Keep multi-profile and "Lane noticed" (existing value, lossless migration).
-- Scripted theme lines stay only as the safe fallback when AI is unavailable.
-- Encryption key lives in memory only, so the caretaker unlocks to start a
-  visit, then hands the tablet over. A page reload asks for the PIN again.
-- `.claude/` stays in the parent folder because sessions start there; it is
-  not in git. `v2/CLAUDE.md` is the committed copy of the working notes.
-- Existing code was not mass-reformatted with Prettier; new and rewritten
-  files follow it. Avoids a huge noisy diff on files about to be replaced.
-- Stop hook gives up after 3 blocked stops in a row so it can never trap a
-  session; it prints a clear "build is RED" warning when it does.
+- The key lives in memory only: the caretaker unlocks, then hands over the
+  tablet. A reload asks for the PIN again. No "forgot PIN" reset exists; the
+  backup file is the recovery path, and "delete everything" works while locked.
+- Migrated data starts unencrypted (it always was), then is encrypted in one
+  step the first time the old PIN is typed, because a hash cannot become a key.
+- Anything from old data that fits no record is kept inside the encrypted
+  settings record (`legacy.unreadable`), never dropped.
+- The migration record kept in plain "meta" holds counts only, no content.
+- Plain exports never include the API key. Encrypted backups leave it out
+  unless asked (`includeApiKey`).
+- CSP allows `data:` fonts (the build inlines tiny font files) and inline
+  styles (React), but scripts are same-origin only.
+- Data-layer and Lane tests run in Node (`// @vitest-environment node`).
+- The a11y e2e check runs with reduced motion, so a fade-in cannot make the
+  contrast check fail by timing.
+
+## Decisions for Aven to review
+
+1. NOT WIRED YET: the screens you see still use the old `src/lib/storage.ts`
+   (localStorage, no encryption). The new encrypted data layer is finished
+   and tested but nothing on screen uses it until Phases 4-5 rebuild the
+   screens. I did not rewire the old 888-line visit screen because Phase 4
+   replaces it. So today's app is NOT yet encrypted.
+2. Supabase cloud backup is removed (your Question 1). Conservative choice:
+   data stays on the device. Say so if you want it back.
+3. Branch stays `master` (Question 2). Nothing was pushed.
+4. Fonts (Question 3): removed the two unused font packages only. Nunito was
+   NOT added; decide in Phase 4.
+5. `zod` adds about 29 kB gzipped once screens use the data layer (just under
+   the 30 kB rule). `zod/mini` would save roughly 20 kB but needs the schema
+   file rewritten. Kept full zod.
+6. `npm audit`: safe fixes applied. 8 remain; 2 moderate ones are in
+   `react-router-dom` and need a major-version jump (`--force`), so I left them.
 
 ## Open issues
 
-- QUESTION 1: OK to remove the Supabase cloud backup/account feature?
-- QUESTION 2: Deploy branch: keep `master`, or rename to `main`?
-- QUESTION 3: Patient font: add Nunito (rounded, bundled locally) and drop
-  the unused Inter and Fraunces packages? Net download gets smaller.
-- Bug found: `isDayBefore` in `src/lib/dates.ts` compares exactly 24 hours,
-  so a streak breaks on daylight-saving days. Fix in Phase 1.
-- Existing copy to soften later: "evidence-based dementia-care communication"
-  and "validation therapy" (`src/features/lane/prompt.ts`, `src/data/themes.ts`,
-  `README.md`); "good medicine" joke line in `src/data/themes.ts`.
-- `npm audit`: 21 findings. 19 are in dev tooling; 2 moderate are in
-  `react-router` (a shipped dependency, safe `npm audit fix` available). Apply
-  that non-breaking fix at the start of Phase 1. Never use `--force`.
-- The new subagents and Stop hook load on the next session start (or after
-  opening `/hooks` once).
+- Old copy to soften (Phase 4/5): "evidence-based dementia-care
+  communication", "validation therapy" (`src/features/lane/prompt.ts`,
+  `src/data/themes.ts`, `README.md`); "good medicine" line in `themes.ts`.
+- `MemoryStorageAdapter` is the fallback when a browser blocks IndexedDB.
+  The UI must warn that nothing will be saved (`persistent === false`).
 
 ## Exact next step
 
-After approval: start Phase 1. Read `docs/SPEC.md` §1-2 and
-`docs/ARCHITECTURE.md` §4. Ask before adding `zod` and `idb` only if either is
-over ~30 kB gzipped (zod may be; check the size first and consider
-`zod/mini`). Then create `src/data/schemas.ts` and old-shape fixtures taken
-from `src/types.ts` and `src/lib/storage.ts`.
+Phase 2: create `src/ai/` (`AiProvider`, `DirectBrowserProvider`,
+`ProxyProvider` stub, retry/backoff, cost accounting). API request shapes are
+already verified and written in `docs/ARCHITECTURE.md` §5: do not re-fetch.
+
+Wiring notes for Phases 4-5 (start-up order is in `src/data/index.ts`):
+`openKeepsakeStore()` → `runLegacyMigration(store)` → unlock or
+`claimLegacyPin` → offer the `legacyBackup` download → `finishLegacyMigration`
+(removes the old unencrypted copy; do not skip it). Streak updates need a
+small helper on `ProgressSchema` (not written yet).

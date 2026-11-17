@@ -17,6 +17,10 @@ test('the app opens without console errors', async ({ page }) => {
 })
 
 test('landing page has no serious accessibility problems @a11y', async ({ page }) => {
+  // The headline fades in word by word. Checking contrast halfway through a
+  // fade gives a false failure, so the check runs with motion turned off
+  // (the app honors this setting) and measures the finished page.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 

@@ -5,7 +5,6 @@ import ChipListEditor from '../../components/ChipListEditor'
 import { Field, TextArea } from '../../components/Field'
 import MusicEmbed from '../../components/MusicEmbed'
 import { extractVideoId } from '../../lib/youtube'
-import { backupToCloudQuietly } from '../../lib/cloud'
 import {
   MAX_PHOTOS_PER_PROFILE,
   addPhoto,
@@ -47,7 +46,6 @@ export default function ProfileEditor() {
     if (!profile) return
     saveProfile(profile)
     setSavedFlash(true)
-    backupToCloudQuietly()
   }
 
   function updateFavorites(changes: Partial<Favorites>) {
@@ -291,7 +289,7 @@ export default function ProfileEditor() {
                   </div>
                   {previewId === song.videoId && (
                     <div className="mt-4 max-w-xl">
-                      <MusicEmbed videoId={song.videoId} title={song.title} />
+                      <MusicEmbed videoId={song.videoId} title={song.title} forCaretaker />
                     </div>
                   )}
                 </li>

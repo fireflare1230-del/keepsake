@@ -1,45 +1,40 @@
-import { useState } from 'react'
-import { buildEmbedUrl } from '../lib/youtube'
-
 /**
- * The in-app music player, a YouTube embed via youtube-nocookie.com.
+ * A favorite song, shown as a simple card.
  *
- * Embeds can fail (some videos disable embedding, networks hiccup), and a
- * cross-origin iframe won't tell us. So a gentle reassurance line is always
- * shown; nothing ever looks "broken" to the person (PRD §13 / §16.8).
+ * Keepsake used to embed a YouTube player here. That loaded a third-party
+ * page inside the visit, so it was removed: nothing in a visit talks to any
+ * site except the AI service. The caretaker can still open the song in a new
+ * tab from the profile editor and play it on any speaker.
  */
 export default function MusicEmbed({
   videoId,
   title,
+  forCaretaker = false,
 }: {
   videoId: string
   title: string
+  /** Caretaker screens get a link out; the person's screen never does. */
+  forCaretaker?: boolean
 }) {
-  const [loaded, setLoaded] = useState(false)
-
   return (
-    <figure className="overflow-hidden rounded-xl border border-cream-deep bg-[#FFFDF9] shadow-card">
-      <div className="relative aspect-video w-full bg-cream-soft">
-        {!loaded && (
-          <div className="absolute inset-0 flex items-center justify-center text-ink-faint">
-            Loading the song…
-          </div>
+    <figure className="rounded-xl border border-cream-deep bg-[#FFFDF9] p-6 shadow-card">
+      <p className="text-2xl font-semibold text-ink">
+        <span aria-hidden="true">♪ </span>
+        {title}
+      </p>
+      <figcaption className="mt-3 text-lg text-ink-muted">
+        {forCaretaker ? (
+          <a
+            className="underline"
+            href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open this song in a new tab
+          </a>
+        ) : (
+          'Your helper can play this one for you. Would you like to hum along?'
         )}
-        <iframe
-          className="relative h-full w-full"
-          src={buildEmbedUrl(videoId)}
-          title={`Music: ${title}`}
-          allow="autoplay; encrypted-media; picture-in-picture"
-          allowFullScreen
-          loading="lazy"
-          onLoad={() => setLoaded(true)}
-        />
-      </div>
-      <figcaption className="px-4 py-3 text-base text-ink-muted">
-        ♪ {title}
-        <span className="ml-2 text-ink-faint">
-          (if it doesn&rsquo;t play, that&rsquo;s perfectly okay)
-        </span>
       </figcaption>
     </figure>
   )

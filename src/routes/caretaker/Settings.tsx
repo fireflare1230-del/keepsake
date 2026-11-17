@@ -2,17 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import Button from '../../components/Button'
 import { Field } from '../../components/Field'
 import { testConnection } from '../../features/lane/apiClient'
-import {
-  backupToCloud,
-  deleteCloudBackup,
-  getCloudStatus,
-  getCurrentUser,
-  restoreFromCloud,
-  signIn,
-  signOut,
-  signUp,
-} from '../../lib/cloud'
-import { friendlyDateTime } from '../../lib/dates'
 import { hashPin } from '../../lib/pin'
 import {
   canSpeak,
@@ -61,33 +50,6 @@ export default function Settings() {
   useEffect(() => {
     whenVoicesReady().then(() => setVoices(listVoices()))
   }, [])
-
-  // Account & sync (v1.1)
-  const [accountEmail, setAccountEmail] = useState<string | null>(null)
-  const [emailDraft, setEmailDraft] = useState('')
-  const [passwordDraft, setPasswordDraft] = useState('')
-  const [accountBusy, setAccountBusy] = useState(false)
-  const [accountMessage, setAccountMessage] = useState<{ ok: boolean; message: string } | null>(null)
-  const [lastBackedUpAt, setLastBackedUpAt] = useState<string | undefined>()
-  useEffect(() => {
-    getCurrentUser().then((user) => {
-      setAccountEmail(user?.email ?? null)
-      if (user) getCloudStatus().then((s) => setLastBackedUpAt(s.lastBackedUpAt))
-    })
-  }, [])
-
-  async function runAccountAction(
-    action: () => Promise<{ ok: boolean; message: string }>
-  ) {
-    setAccountBusy(true)
-    setAccountMessage(null)
-    const result = await action()
-    setAccountMessage(result)
-    const user = await getCurrentUser()
-    setAccountEmail(user?.email ?? null)
-    if (user) getCloudStatus().then((s) => setLastBackedUpAt(s.lastBackedUpAt))
-    setAccountBusy(false)
-  }
 
   function persist(next: typeof settings) {
     setSettings(next)
@@ -401,123 +363,6 @@ export default function Settings() {
         {pinMessage && (
           <p role="status" className="mt-4 rounded-lg bg-brand-wash px-4 py-3 text-brand-deeper">
             {pinMessage}
-          </p>
-        )}
-      </section>
-
-      {/* --------------------------- account & sync ---------------------------- */}
-      <section className="card mt-6" aria-labelledby="account-heading">
-        <h2 id="account-heading" className="text-2xl">
-          Keepsake account &amp; cloud backup
-        </h2>
-        <p className="mt-2 text-base text-ink-muted">
-          Optional and free. An account keeps a private copy of profiles and
-          visits in the cloud, so you can restore them on a new device or
-          after a browser cleanup. Your AI key and PIN never leave this
-          device, and Keepsake works fully without an account.
-        </p>
-
-        {accountEmail ? (
-          <div className="mt-5 space-y-4">
-            <p className="rounded-lg bg-moss-wash px-4 py-3 text-moss-deep">
-              Signed in as <strong>{accountEmail}</strong>
-              {lastBackedUpAt
-                ? `. Last backup: ${friendlyDateTime(lastBackedUpAt)}.`
-                : '. No cloud backup yet.'}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button
-                disabled={accountBusy}
-                onClick={() => runAccountAction(backupToCloud)}
-              >
-                Back up now
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={accountBusy}
-                onClick={() =>
-                  runAccountAction(async () => {
-                    const result = await restoreFromCloud()
-                    if (result.ok) setTimeout(() => window.location.reload(), 1200)
-                    return result
-                  })
-                }
-              >
-                Restore from cloud
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={accountBusy}
-                onClick={() =>
-                  runAccountAction(async () => {
-                    await signOut()
-                    return { ok: true, message: 'Signed out. Your data stays on this device.' }
-                  })
-                }
-              >
-                Sign out
-              </Button>
-              <Button
-                variant="danger"
-                disabled={accountBusy}
-                onClick={() => runAccountAction(deleteCloudBackup)}
-              >
-                Delete cloud copy
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-5 space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field
-                label="Email"
-                type="email"
-                value={emailDraft}
-                onChange={(e) => setEmailDraft(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="off"
-              />
-              <Field
-                label="Password"
-                type="password"
-                value={passwordDraft}
-                onChange={(e) => setPasswordDraft(e.target.value)}
-                hint="At least 6 characters."
-                autoComplete="off"
-              />
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Button
-                disabled={accountBusy || !emailDraft.trim() || passwordDraft.length < 6}
-                onClick={() =>
-                  runAccountAction(() => signIn(emailDraft.trim(), passwordDraft))
-                }
-              >
-                Sign in
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={accountBusy || !emailDraft.trim() || passwordDraft.length < 6}
-                onClick={() =>
-                  runAccountAction(() => signUp(emailDraft.trim(), passwordDraft))
-                }
-              >
-                Create account
-              </Button>
-            </div>
-          </div>
-        )}
-        {accountMessage && (
-          <p
-            role="status"
-            className={
-              'mt-4 rounded-lg px-4 py-3 ' +
-              (accountMessage.ok
-                ? 'bg-moss-wash text-moss-deep'
-                : 'bg-rust-wash text-rust-deep')
-            }
-          >
-            {accountMessage.message}
           </p>
         )}
       </section>

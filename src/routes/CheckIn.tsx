@@ -329,9 +329,6 @@ function VisitFlow({ profile, preview }: { profile: Profile; preview: boolean })
       // the celebration never waits on it.
       buildVisitSummary(finished, profile).then((summary) => {
         saveVisit({ ...finished, summary })
-        // If the caretaker has an account, quietly refresh the cloud copy.
-        // Dynamic import keeps the patient bundle light.
-        import('../lib/cloud').then((m) => m.backupToCloudQuietly())
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

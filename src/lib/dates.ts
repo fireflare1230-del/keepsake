@@ -10,9 +10,11 @@ export function isoDay(d: Date = new Date()): string {
 
 /** Was `dayA` (yyyy-mm-dd) exactly the day before `dayB`? */
 export function isDayBefore(dayA: string, dayB: string): boolean {
-  const a = new Date(dayA + 'T12:00:00')
-  const b = new Date(dayB + 'T12:00:00')
-  return b.getTime() - a.getTime() === 24 * 60 * 60 * 1000
+  // Compare calendar days in UTC so a 23- or 25-hour daylight-saving day
+  // still counts as "one day" and never breaks a streak.
+  const a = Date.parse(dayA + 'T00:00:00Z')
+  const b = Date.parse(dayB + 'T00:00:00Z')
+  return Number.isFinite(a) && Number.isFinite(b) && Math.round((b - a) / 86_400_000) === 1
 }
 
 /** "Tuesday, July 11" style, friendly for elderly users and caretakers. */

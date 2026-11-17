@@ -8,6 +8,9 @@ import CheckIn from './routes/CheckIn'
 // patient-facing visit stays light and fast on a modest tablet (NFR-16).
 const CaretakerArea = lazy(() => import('./routes/caretaker/CaretakerArea'))
 
+// Developer-only AI cost panel: exists in dev builds, not in production.
+const CostPanel = import.meta.env.DEV ? lazy(() => import('./ui/dev/CostPanel')) : null
+
 /**
  * Keepsake routes (HashRouter so the built site works from a plain
  * local file or any static host with zero server configuration):
@@ -78,6 +81,11 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </RouteTransition>
+      {CostPanel && (
+        <Suspense fallback={null}>
+          <CostPanel />
+        </Suspense>
+      )}
     </HashRouter>
   )
 }

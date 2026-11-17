@@ -91,12 +91,65 @@ interface AiProvider {
   caching on the stable prefix (system prompt + profile), append-only turns,
   at most 5 prior-visit summaries, ~40-turn cap.
 
-### Anthropic API facts (verify once in Phase 2, then record here)
+### Anthropic API facts (verified 2026-11-16 against platform.claude.com docs)
 
-Not yet verified. To confirm against the official docs before writing the
-provider: exact model IDs for Haiku and Sonnet, the structured-output request
-shape, the effort parameter, the `cache_control` shape and each model's
-minimum cacheable prefix, and current per-token prices.
+Do not re-fetch these; change them only when a request actually fails.
+
+- Endpoint: `POST https://api.anthropic.com/v1/messages`. Headers:
+  `content-type: application/json`, `x-api-key: <key>`,
+  `anthropic-version: 2026-10-21`,
+  `anthropic-dangerous-direct-browser-access: true` (required for any call
+  from a browser). No beta headers are used.
+- Model IDs (no date suffix): Lane `claude-haiku-5-5`, summaries
+  `claude-sonnet-5-5`.
+- On API version `2026-10-21`, `temperature`, `top_p`, and `top_k` are
+  rejected with a 400. Never send them.
+- Thinking: both models think adaptively by default; we send no `thinking`
+  field. Replies can start with `thinking` blocks, so read content blocks by
+  `type`, never by position. Thinking counts toward `max_tokens`, so leave
+  room. `thinking: disabled` is a 400 on Sonnet 5.5.
+- Effort: `output_config: { effort: 'low' | 'medium' | 'high' | ... }`.
+  Lane uses `low`; summaries use `medium`.
+- Structured output: `output_config: { format: { type: 'json_schema',
+  schema } }`. The JSON arrives in a `text` content block. Every object
+  needs `additionalProperties: false` and all properties `required`
+  (nullable fields use `anyOf` with `null`). NOT supported, and a 400 if
+  sent: `minLength`, `maxLength`, `minimum`, `maximum`, `maxItems`,
+  `minItems` above 1. Lengths are therefore stated in the prompt and
+  enforced with zod on our side. Changing the schema drops the prompt cache.
+- Prompt caching: `cache_control: { type: 'ephemeral' }` (5 minutes; a read
+  renews it) on the last stable system block, plus the same field at the top
+  level of the request to cache the growing conversation. Minimum cacheable
+  prefix is 512 tokens on both models. Usage comes back as
+  `usage.input_tokens`, `output_tokens`, `cache_creation_input_tokens`,
+  `cache_read_input_tokens`.
+- Prices per million tokens: Haiku 5.5 $0.10 in / $0.50 out (prompts up to
+  100K tokens); Sonnet 5.5 $2 in / $10 out. Cache write 1.25x input. Cache
+  read $0.01 (Haiku) and $0.10 (Sonnet).
+- Errors are JSON `{ type: 'error', error: { type, message }, request_id }`.
+  401 bad key (but a 401 whose message starts "CORS requests are not
+  allowed" means the account cannot be used from a browser at all); 402
+  billing; 403 permission; 404 unknown model; 400 bad request or a spend
+  limit; 429 rate limit (`retry-after` header in seconds; a monthly spend-cap
+  429 has no `retry-after`); 500, 504, 529 are temporary. Retry only 429,
+  500, 504, 529, and network failures.
+- A safety refusal is HTTP 200 with `stop_reason: 'refusal'`; the content may
+  not match the schema. `stop_reason: 'max_tokens'` means cut-off JSON.
+- Haiku 5.5 has no server-side refusal fallback. The optional Sonnet
+  fallback (a beta header) is deliberately not used; see PROGRESS.md.
+
+### How Keepsake uses it
+
+- `src/ai/` knows the wire format and nothing about Lane's wording.
+  `src/lane/` writes the prompts and hands `src/ai/` plain text.
+- A chat request is: system block 1 (Lane's rules), system block 2 (the
+  person's profile and earlier-visit summaries, with `cache_control`), then
+  this visit's turns. The app's own stage directions ("the visit is
+  starting", "offer the practice question now") travel inside the user turn
+  in `<app_note>` tags; angle brackets are stripped from what the person
+  says so their words can never pose as a note. This works on every model.
+- Earlier turns are re-sent as plain text only (no thinking blocks), always
+  serialized the same way, so the cached prefix stays byte-identical.
 
 ## 6. Safety layers (in order)
 

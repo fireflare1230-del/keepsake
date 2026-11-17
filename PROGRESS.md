@@ -2,9 +2,9 @@
 
 ## Current phase
 
-Phase 1 (data layer + privacy) is DONE and committed. Phase 2 (AI provider)
-is next. Running unattended: Phase 2 → Phase 3 → Phase 9 review, then stop.
-Phases 4-8 are NOT started.
+Phases 1 (data layer + privacy) and 2 (AI provider) are DONE and committed.
+Phase 3 (Lane engine, `src/lane/`) is in progress. Running unattended:
+Phase 3 → Phase 9 review, then stop. Phases 4-8 are NOT started.
 
 ## Done
 
@@ -35,6 +35,22 @@ Phase 1, all in `src/data/` (import from `src/data/index.ts` only):
   Inter/Fraunces fonts.
 - Fixed: daylight-saving streak bug (`src/lib/dates.ts`).
 - Tests: 216 unit tests (195 for the data layer), 6 e2e. All green.
+
+Phase 2, all in `src/ai/` (import from `src/ai/index.ts` only):
+
+- `types.ts`: `AiProvider` (`chatTurn`, `summarizeVisit`, `testKey`).
+- `directBrowserProvider.ts`: browser → Anthropic with the caretaker's key;
+  cached system prefix; structured output; one retry on an unusable reply.
+- `http.ts`: the only `fetch`. Time-outs, backoff with jitter (max 3 retries).
+- `errors.ts`: `AiError` with a plain-English caretaker message per cause.
+- `laneTurn.ts`, `visitSummary.ts`: JSON schema for the AI + strict zod check.
+- `messages.ts`: turns → API messages; `<app_note>` stage directions; trims
+  long visits in steps. `usage.ts`: token and cost accounting.
+- `index.ts`: `createAiProvider`, `safeChatTurn` (never throws; falls back to
+  "Let's take a little breather"). `proxyProvider.ts`: "not configured" stub.
+- `src/ui/dev/CostPanel.tsx`: dev-only token/cost panel (not in prod builds).
+- API facts verified once and written in `docs/ARCHITECTURE.md` §5.
+- Tests: 432 unit tests total. All green.
 
 ## Decisions + why
 
@@ -71,6 +87,15 @@ Phase 1, all in `src/data/` (import from `src/data/index.ts` only):
    file rewritten. Kept full zod.
 6. `npm audit`: safe fixes applied. 8 remain; 2 moderate ones are in
    `react-router-dom` and need a major-version jump (`--force`), so I left them.
+7. The new AI code has NEVER called the real Anthropic API (tests mock it,
+   and I had no key). The request shape follows the official docs, but the
+   first real call needs you watching: add a key, press "test key" once
+   Phase 5 wires it, and check the dev cost panel shows cache reads.
+8. If the AI declines a summary (rare), Keepsake uses its own simple summary
+   instead of Anthropic's optional "fallback model" feature (a beta header I
+   could not test). Lane is on low effort, summaries on medium.
+9. `summarizeVisit` takes a ready-made request (prompt + visit text) instead
+   of a raw visit, so `src/ai/` never needs to know Lane's wording.
 
 ## Open issues
 

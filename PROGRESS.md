@@ -29,15 +29,12 @@ Open the app and click around: it should behave as before. When Phase 5 adds
 the "test key" button, try your real key once and watch the dev cost panel
 (bottom left, dev mode only) show "cache read" tokens from the second turn.
 
-**Decisions for you to review** are listed below (numbered).
-
-**What's left:** Phase 4 visit screens, Phase 5 caretaker area, Phase 6
+**Decisions for you to review** are numbered below. **What's left:** Phase 4 visit screens, Phase 5 caretaker area, Phase 6
 offline/PWA, Phase 7 deploy, Phase 8 business docs. See `docs/SPEC.md` §5-7.
 
 ## Current phase
 
-Phases 1-3 done, Phase 9 review of them done. STOPPED as instructed. Next
-session starts Phase 4.
+Phases 1-3 and their Phase 9 review are done. Stopped here; next is Phase 4.
 
 ## Done
 
@@ -78,7 +75,6 @@ session starts Phase 4.
   distress pauses Lane with only the panel showing. The AI's flag is a backup.
 - The word check leans toward caution; it never lets "no"/"not" or a
   memory-sounding phrase cancel an emergency rule.
-- Data/Lane tests run in Node (`// @vitest-environment node`).
 
 ## Decisions for Aven to review
 
@@ -108,8 +104,7 @@ session starts Phase 4.
 - The word check and output guard are pattern lists: they catch plain
   phrasings, not every possible one. Add any phrase you hear in real use to
   `src/lane/safety.test.ts` first, then to `src/lane/safety.ts`.
-- Old wording "validation therapy" remains in code comments only
-  (`src/features/lane/`, `src/data/themes.ts`); those files go in Phase 4.
+- "Validation therapy" remains in old code comments only (replaced in Phase 4).
 
 ## Exact next step
 

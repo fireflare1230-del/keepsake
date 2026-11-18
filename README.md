@@ -6,8 +6,8 @@ A warm, simple AI memory companion for people living with Alzheimer's and
 their caretakers — *built by a grandson, for his grandfather.*
 
 Keepsake gives your loved one a short, pleasant daily "visit" with **Lane**,
-a gentle companion who follows evidence-based dementia-care communication:
-it **never quizzes, never corrects**, shares memories instead of testing
+a gentle AI companion designed using published caregiving and reminiscence
+research: it **never quizzes, never corrects**, shares memories instead of testing
 them, and celebrates *showing up* — never memory performance. A caretaker
 sets up the profile and reads gentle summaries, mood trends, and flags from
 a simple PIN-protected dashboard.
@@ -41,8 +41,8 @@ straight from the file system, or host it anywhere static files live
 
 - **Two-sided conversations.** Lane now responds to the exact answer that
   was tapped or typed (each answer chip carries its own warm
-  acknowledgment), following the "shared experiences" exchange pattern
-  from Alzheimer Society caregiver guidance and validation therapy.
+  acknowledgment), drawing on the "shared experiences" exchange pattern
+  described in published Alzheimer Society caregiver guidance.
 - **Favorite things.** Profiles now hold sports teams, drinks, foods,
   movies and shows, and hobbies. Each visit's special moment rotates:
   a favorite song one day, a chat about their team or a favorite dish
@@ -61,7 +61,7 @@ straight from the file system, or host it anywhere static files live
 
 | | |
 |---|---|
-| **No-key mode (free)** | Works immediately, fully offline. Lane speaks from a built-in playbook of themed, research-based conversation starters. Every feature works — visits, music, streaks, summaries. |
+| **No-key mode (free)** | Works immediately, fully offline. Lane speaks from a built-in playbook of themed conversation starters. Every feature works — visits, music, streaks, summaries. |
 | **AI mode (your own key)** | Paste your Anthropic API key in **Settings** and Lane holds a natural, personal conversation built around the profile you created. |
 
 ### Getting an API key (and why you'll never be surprised by a bill)
@@ -131,7 +131,7 @@ keepsake-app/
     lib/               storage, PIN, speech, YouTube, exporters, dates
     data/themes.ts     the 10 rotating themes + scripted playbook
   docs/KEEPSAKE_PRD.md the full product requirements document
-  RESEARCH_AND_CONVERSATION_GUIDE.md   the clinical evidence base
+  RESEARCH_AND_CONVERSATION_GUIDE.md   the published research the design draws on
 ```
 
 Built with Vite + React + TypeScript + Tailwind CSS. All state in

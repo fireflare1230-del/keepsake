@@ -707,7 +707,7 @@ export const THEMES: Theme[] = [
           },
           {
             label: 'Comedies',
-            ack: 'Comedies. A whole room laughing together is good medicine.',
+            ack: 'Comedies. There is nothing like a whole room laughing together.',
           },
         ],
       },

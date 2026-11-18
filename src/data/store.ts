@@ -18,6 +18,7 @@ import {
   createVault,
   open,
   openJson,
+  passphraseStrength,
   rewrapVault,
   seal,
   sealJson,
@@ -43,6 +44,11 @@ import { recordKey, type StorageAdapter, type StoredRecord, type WriteBatch } fr
 export type VaultStatus = 'none' | 'locked' | 'unlocked'
 
 export const META_VAULT = 'vault'
+/**
+ * The old app's PIN hash, kept only until a real PIN exists. It is weak (an
+ * unsalted hash), so any new PIN, however it is set, deletes it.
+ */
+export const META_LEGACY_PIN = 'legacyPinHash'
 
 export class LockedError extends Error {
   constructor() {
@@ -103,6 +109,7 @@ export class KeepsakeStore {
     extra: MetaChanges = {}
   ): Promise<void> {
     if (this.vault) throw new Error('A PIN is already set. Use changePassphrase instead.')
+    assertUsablePassphrase(passphrase)
     const { meta, key } = await createVault(passphrase, iterations)
     const sealed: StoredRecord[] = []
     for (const record of await this.adapter.listAll()) {
@@ -111,13 +118,17 @@ export class KeepsakeStore {
     await this.adapter.write({
       put: sealed,
       setMeta: { ...extra.setMeta, [META_VAULT]: meta },
-      deleteMeta: extra.deleteMeta,
+      deleteMeta: [...new Set([...(extra.deleteMeta ?? []), META_LEGACY_PIN])],
     })
     this.vault = meta
     this.key = key
   }
 
-  /** Returns false for a wrong PIN. Never locks anyone out. */
+  /**
+   * Returns false for a wrong PIN. There is no lockout after wrong tries, but
+   * a forgotten PIN cannot be reset: the way back is a backup file, or
+   * "delete everything" and start again.
+   */
   async unlock(passphrase: string): Promise<boolean> {
     if (!this.vault) return true
     try {
@@ -140,6 +151,7 @@ export class KeepsakeStore {
     iterations = KDF_ITERATIONS
   ): Promise<boolean> {
     if (!this.vault) throw new Error('No PIN is set yet.')
+    assertUsablePassphrase(newPassphrase)
     try {
       const next = await rewrapVault(this.vault, oldPassphrase, newPassphrase, iterations)
       await this.adapter.write({ setMeta: { [META_VAULT]: next } })
@@ -279,10 +291,22 @@ export class KeepsakeStore {
       .filter((record) => record.profileId === profileId)
       .map((record) => record.key)
     const settings = await this.getSettings()
-    const put =
-      settings.activeProfileId === profileId
-        ? [await this.toStored('settings', { ...settings, activeProfileId: undefined })]
-        : []
+    const unreadable = settings.legacy?.unreadable
+    const kept = Array.isArray(unreadable)
+      ? unreadable.filter((entry) => !belongsTo(entry, profileId))
+      : unreadable
+    const changed =
+      settings.activeProfileId === profileId ||
+      (Array.isArray(unreadable) && Array.isArray(kept) && kept.length !== unreadable.length)
+    const put = changed
+      ? [
+          await this.toStored('settings', {
+            ...settings,
+            activeProfileId: settings.activeProfileId === profileId ? undefined : settings.activeProfileId,
+            legacy: settings.legacy ? { ...settings.legacy, unreadable: kept } : undefined,
+          }),
+        ]
+      : []
     await this.adapter.write({ delete: keys, put })
   }
 
@@ -379,6 +403,25 @@ export class KeepsakeStore {
       delete next.bytes
     }
     return next
+  }
+}
+
+/**
+ * Does an entry of old-app data kept in `settings.legacy.unreadable`
+ * ({ what, value }) belong to this person? Used so deleting a person
+ * removes every trace of them.
+ */
+function belongsTo(entry: unknown, profileId: string): boolean {
+  const value = (entry as { value?: unknown } | null)?.value
+  if (!value || typeof value !== 'object') return false
+  const fields = value as { id?: unknown; profileId?: unknown; visit?: { profileId?: unknown } }
+  return fields.id === profileId || fields.profileId === profileId || fields.visit?.profileId === profileId
+}
+
+/** A PIN must be at least 4 characters. Longer passphrases are much stronger. */
+function assertUsablePassphrase(passphrase: string): void {
+  if (passphraseStrength(passphrase) === 'too-short') {
+    throw new Error('A PIN needs at least 4 characters.')
   }
 }
 

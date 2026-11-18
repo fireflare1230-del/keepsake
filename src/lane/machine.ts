@@ -168,8 +168,13 @@ function move(state: VisitState, to: Phase): VisitState {
   return { ...state, phase: to }
 }
 
+/**
+ * A request to end the visit. The short phrases ("I'm done", "that's enough")
+ * only count when they are the whole reply, so "no more tea, thanks" or
+ * "I'm done with my soup" never end a visit by accident.
+ */
 const STOP_REQUEST =
-  /\bi(?:'d| would) like to stop\b|\bi (?:want|need) to stop\b|\b(?:let's|lets|can we|please) stop\b|\bstop (?:now|please|talking)\b|\bi(?:'m| am) (?:done|finished)\b|\bthat(?:'s| is) enough\b|\bno more\b|^(?:stop|goodbye|bye|bye bye|good night|goodnight)[.!]*$/
+  /\bi(?:'d| would) like to stop\b|\bi (?:want|need) to stop\b|\b(?:let's|lets|can we) stop\b|^please stop\b|\bstop (?:now|please|talking)\b|^(?:i'm|i am) (?:done|finished|tired of talking)(?: for (?:now|today))?[.!]*$|^that(?:'s| is) enough(?: for (?:now|today))?[.!]*$|^(?:stop|goodbye|bye|bye bye|good night|goodnight)[.!]*$/
 
 /** Did the person ask to end the visit? */
 export function isStopRequest(text: string): boolean {
@@ -211,19 +216,30 @@ function onPersonReplied(state: VisitState, text: string, context: MachineContex
       distress: { level: 'high', source: 'keyword-screen', category: safety.category, personText: text },
     }
   }
-  if (safety.level === 'mild') {
+  const mild: DistressRecord | undefined =
+    safety.level === 'mild'
+      ? { level: 'mild', source: 'keyword-screen', category: safety.category, personText: text }
+      : undefined
+
+  // 2. The person can always stop, at once, with no extra questions, even
+  //    when the same reply sounds upset ("I'm so tired, I'd like to stop").
+  if (isStopRequest(text)) {
+    if (mild) next = withDistress(next, 'mild')
+    if (next.phase === 'goodbye') return { state: move(next, 'ended'), step: { kind: 'end' }, distress: mild }
+    return {
+      state: close(next, 'goodbye', 'person-asked'),
+      step: { kind: 'lane', directive: { kind: 'goodbye' } },
+      distress: mild,
+    }
+  }
+
+  if (mild) {
     next = move(withDistress(next, 'mild'), 'distress')
     return {
       state: next,
       step: { kind: 'lane', directive: { kind: 'comfort', category: safety.category } },
-      distress: { level: 'mild', source: 'keyword-screen', category: safety.category, personText: text },
+      distress: mild,
     }
-  }
-
-  // 2. The person can always stop, at once, with no extra questions.
-  if (isStopRequest(text)) {
-    if (next.phase === 'goodbye') return { state: move(next, 'ended'), step: { kind: 'end' } }
-    return { state: close(next, 'goodbye', 'person-asked'), step: { kind: 'lane', directive: { kind: 'goodbye' } } }
   }
 
   // 3. Phases with only one way forward.

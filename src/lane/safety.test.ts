@@ -199,3 +199,44 @@ describe('describeAction', () => {
     expect(new Set(sentences).size).toBe(4)
   })
 })
+
+/** Cases found in the Phase 9 review. Each was a real miss or false alarm. */
+describe('screenText: review regressions', () => {
+  it.each([
+    'Oh no I fell down',
+    'oh no, help me',
+    'I was not careful and I fell',
+    'Help, please',
+    'Help, help!',
+    'Help help',
+    'Oh, help',
+    'I need some help',
+    'I fell getting back in bed',
+    "I can't get up, I used to be so strong",
+    'I want to go to sleep and not wake up',
+    "I can't go on",
+    "I can't take this anymore",
+    'I hit my head',
+    'I feel dizzy',
+    "I can't feel my arm",
+    'my face feels numb',
+    "there's a man in my house",
+    'someone is breaking in',
+    'I fell off my bike as a boy and I just fell again',
+  ])('treats "%s" as a possible emergency', (text) => {
+    expect(screenText(text).level).toBe('high')
+  })
+
+  it.each([
+    'I need help with the crossword',
+    'please help me remember her name',
+    'my dad worked in the emergency room',
+    'that news really hit me',
+    'it hurts me to see him go',
+    "I can't go on the walk today",
+    'I hit a home run once',
+    'My brother had a heart attack years ago',
+  ])('does not raise an alarm for "%s"', (text) => {
+    expect(screenText(text).level).not.toBe('high')
+  })
+})

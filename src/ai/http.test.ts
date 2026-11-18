@@ -290,3 +290,26 @@ describe('backoffDelayMs', () => {
     expect(high).toBe(4000)
   })
 })
+
+describe('callMessages: a reply that stalls halfway', () => {
+  it('still gives up at the time limit while the body is being read', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
+      const signal = init?.signal
+      // Headers arrive at once; the body never finishes until the request is aborted.
+      const stalled = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"content": ['))
+          signal?.addEventListener('abort', () =>
+            controller.error(new DOMException('Aborted', 'AbortError'))
+          )
+        },
+      })
+      return new Response(stalled, { status: 200 })
+    })
+    const { deps } = makeDeps(fetchImpl)
+    const error = await failureOf(
+      callMessages({ apiKey: KEY, body: {}, timeoutMs: 20, maxRetries: 0, deps })
+    )
+    expect(error.kind).toBe('timeout')
+  })
+})

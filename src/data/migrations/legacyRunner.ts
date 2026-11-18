@@ -19,7 +19,7 @@
  */
 import { KDF_ITERATIONS } from '../crypto'
 import { RECORD_SCHEMAS, SCHEMA_VERSION, recordId, type RecordKind } from '../schemas'
-import type { KeepsakeStore, PhotoBytes, SaveItem } from '../store'
+import { META_LEGACY_PIN, type KeepsakeStore, type PhotoBytes, type SaveItem } from '../store'
 import { recordKey } from '../storage/adapter'
 import {
   legacySnapshotToBackup,
@@ -30,9 +30,8 @@ import {
 import { browserLegacyEnv, clearLegacySource, readLegacyPhotos, type LegacyEnv } from './legacySource'
 
 export const META_LEGACY_MIGRATION = 'legacyMigration'
-export const META_LEGACY_PIN = 'legacyPinHash'
+export { META_LEGACY_PIN }
 
-/** Kept in the store's plain "meta" area, so it holds counts only, no content. */
 export interface LegacyMigrationRecord {
   v: 1
   status: 'done'
@@ -40,7 +39,13 @@ export interface LegacyMigrationRecord {
   fromVersion: number
   counts: Partial<Record<RecordKind, number>>
   photoCount: number
+  /**
+   * Plain-English lines about what could not be carried over. They can name
+   * the person, so they are returned to the screen once and never stored:
+   * the copy kept in the store's unencrypted "meta" area has this empty.
+   */
   skipped: string[]
+  skippedCount: number
   /** True once the old, unencrypted copy has been removed from the device. */
   sourceCleared: boolean
 }
@@ -50,6 +55,8 @@ export type LegacyMigrationOutcome =
   | { status: 'already-done'; record: LegacyMigrationRecord }
   /** The new store already holds data; nothing was changed. */
   | { status: 'store-not-empty' }
+  /** This browser keeps nothing after the tab closes; the old data was left as it is. */
+  | { status: 'not-persistent' }
   | { status: 'locked' }
   | { status: 'failed'; reason: string }
   | {
@@ -57,7 +64,11 @@ export type LegacyMigrationOutcome =
       record: LegacyMigrationRecord
       /** True when the old app had a PIN: call `claimLegacyPin` at first unlock. */
       needsPin: boolean
-      /** The old data as an old-format backup file, to offer as a download. */
+      /**
+       * The old data as an old-format backup file, to offer as a download.
+       * Text only: it holds NO photos. Before `finishLegacyMigration`, also
+       * offer `exportEncrypted` of the new store, which does include them.
+       */
       legacyBackup: Record<string, unknown>
     }
 
@@ -117,6 +128,9 @@ export async function runLegacyMigration(
 
   const snapshot = env.localStorage ? readLegacySnapshot(env.localStorage) : null
   if (!snapshot) return { status: 'nothing-to-migrate' }
+  // Moving the data into a store that forgets it on closing would put the
+  // only good copy at risk. Leave everything where it is.
+  if (!store.adapter.persistent) return { status: 'not-persistent' }
   if (store.status() === 'locked') return { status: 'locked' }
   if ((await store.adapter.listAll()).length > 0) return { status: 'store-not-empty' }
 
@@ -158,15 +172,14 @@ export async function runLegacyMigration(
     counts,
     photoCount: photos.length,
     skipped,
+    skippedCount: skipped.length,
     sourceCleared: false,
   }
   // Only keep the old PIN hash while there is no real key yet.
   const needsPin = !!migrated.legacyPinHash && store.status() === 'none'
-  const setMeta: Record<string, unknown> = { [META_LEGACY_MIGRATION]: record }
-  if (needsPin) setMeta[META_LEGACY_PIN] = migrated.legacyPinHash
 
   try {
-    await store.importAll(items, photos, { setMeta })
+    await store.importAll(items, photos)
   } catch (error) {
     // The write is all-or-nothing, so nothing was saved.
     return { status: 'failed', reason: error instanceof Error ? error.message : String(error) }
@@ -179,12 +192,23 @@ export async function runLegacyMigration(
     mismatch = error instanceof Error ? error.message : String(error)
   }
   if (mismatch) {
-    await store.adapter.write({
-      delete: items.map(itemKey),
-      deleteMeta: [META_LEGACY_MIGRATION, META_LEGACY_PIN],
-    })
-    return { status: 'failed', reason: `The new copy could not be verified (${mismatch}).` }
+    let rollback = ''
+    try {
+      await store.adapter.write({ delete: items.map(itemKey) })
+    } catch (error) {
+      rollback = ` Removing the unverified copy also failed: ${error instanceof Error ? error.message : String(error)}`
+    }
+    return { status: 'failed', reason: `The new copy could not be verified (${mismatch}).${rollback}` }
   }
+
+  // Marked done only after the copy is verified. If this step never happens,
+  // the next start finds a non-empty store and changes nothing; the old data
+  // is still untouched either way.
+  const setMeta: Record<string, unknown> = {
+    [META_LEGACY_MIGRATION]: { ...record, skipped: [] },
+  }
+  if (needsPin) setMeta[META_LEGACY_PIN] = migrated.legacyPinHash
+  await store.adapter.write({ setMeta })
 
   return {
     status: 'migrated',
@@ -227,10 +251,13 @@ export async function finishLegacyMigration(
   env: LegacyEnv = browserLegacyEnv()
 ): Promise<boolean> {
   const record = await store.adapter.getMeta<LegacyMigrationRecord>(META_LEGACY_MIGRATION)
-  if (!record || store.status() === 'locked') return false
+  if (!record || store.status() === 'locked' || !store.adapter.persistent) return false
   if (record.sourceCleared) return true
-  const profiles = await store.list('profile')
-  if (profiles.length < (record.counts.profile ?? 0)) return false
+  // Every profile and visit must read back cleanly. (Counts are not compared:
+  // the caretaker may have deleted a person on purpose since migrating.)
+  await store.list('profile')
+  await store.list('visit')
+  if (store.problems.length > 0) return false
   await clearLegacySource(env)
   await store.adapter.write({
     setMeta: { [META_LEGACY_MIGRATION]: { ...record, sourceCleared: true } },

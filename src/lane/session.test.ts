@@ -204,6 +204,10 @@ describe('LaneSession: safety before the AI', () => {
     expect(fake.calls).toHaveLength(2)
     expect(update.panel?.heading).toContain('June')
     expect(session.paused).toBe(true)
+    // Lane goes quiet: only the panel shows, though the line stays in the log.
+    expect(update.lane).toBeNull()
+    const transcript = session.result().visit.transcript ?? []
+    expect(transcript[transcript.length - 1]?.role).toBe('lane')
     const [event] = session.result().distressEvents
     expect(event).toMatchObject({ level: 'high', source: 'lane', category: 'scared' })
   })

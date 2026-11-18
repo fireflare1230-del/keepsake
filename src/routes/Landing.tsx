@@ -68,7 +68,7 @@ export default function Landing() {
                 You set it up once. They get a short daily visit with Lane, a
                 gentle companion who <span className="accent-word">shares</span>{' '}
                 memories instead of testing them. Built to be done side by side,
-                the way dementia-care research says it works.
+                and designed using published caregiving and reminiscence research.
               </p>
               <div
                 className="mt-8 flex flex-wrap items-center gap-4 opacity-0"
@@ -120,8 +120,8 @@ export default function Landing() {
             <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-ink-muted">
               &ldquo;Do you remember me?&rdquo; hurt my grandfather every time.
               But when someone simply <em>shared</em> a memory, he lit up.
-              Keepsake turns that lesson, and decades of dementia-care research,
-              into a gentle daily ritual.
+              Keepsake turns that lesson into a gentle daily ritual, designed
+              using published caregiving and reminiscence research.
             </p>
           </Reveal>
         </div>

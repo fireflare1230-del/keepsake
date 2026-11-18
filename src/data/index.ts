@@ -54,7 +54,8 @@ export async function openKeepsakeStore(name?: string): Promise<OpenedStore> {
     const store = await KeepsakeStore.open(adapter)
     return { store, persistent: true }
   } catch {
-    return { store: await KeepsakeStore.open(new MemoryStorageAdapter()), persistent: false }
+    const adapter = new MemoryStorageAdapter({ persistent: false })
+    return { store: await KeepsakeStore.open(adapter), persistent: false }
   }
 }
 

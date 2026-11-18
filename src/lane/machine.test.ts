@@ -391,6 +391,18 @@ describe('practice', () => {
   })
 })
 
+describe('a stop request that also sounds upset', () => {
+  it('says goodbye at once and still logs the upset', () => {
+    let state = initialState(T0)
+    state = advance(state, { type: 'mood-chosen', mood: 'calm' }, { now: T0 }).state
+    const out = advance(state, { type: 'person-replied', text: "I'm so lonely, I'd like to stop" }, { now: T0 })
+    expect(out.state.phase).toBe('goodbye')
+    expect(out.step).toEqual({ kind: 'lane', directive: { kind: 'goodbye' } })
+    expect(out.distress).toMatchObject({ level: 'mild', category: 'sadness' })
+    expect(out.state.distress).toBe('mild')
+  })
+})
+
 describe('isStopRequest', () => {
   it.each([
     "I'd like to stop",
@@ -400,8 +412,9 @@ describe('isStopRequest', () => {
     'goodbye',
     'bye',
     "that's enough",
+    "that's enough for today",
     "I'm done",
-    'no more',
+    "I'm so tired, I'd like to stop",
     STOP_REPLY,
   ])('is true for "%s"', (text) => {
     expect(isStopRequest(text)).toBe(true)
@@ -412,6 +425,9 @@ describe('isStopRequest', () => {
     'the bus stop',
     'tell me more',
     'I stopped driving in 1990',
+    'no more tea, thanks',
+    "I'm finished with my soup",
+    "that's enough sugar",
     '',
   ])('is false for "%s"', (text) => {
     expect(isStopRequest(text)).toBe(false)

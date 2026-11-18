@@ -189,7 +189,9 @@ describe('runLegacyMigration', () => {
       const listed = await s.store.list(kind as 'profile')
       expect(listed).toHaveLength(count)
     }
-    expect(await s.adapter.getMeta(META_LEGACY_MIGRATION)).toEqual(record)
+    // The stored copy keeps counts only: the skipped lines can name the person.
+    expect(await s.adapter.getMeta(META_LEGACY_MIGRATION)).toEqual({ ...record, skipped: [] })
+    expect(record.skippedCount).toBe(record.skipped.length)
   })
 
   it('does not touch the old data at all', async () => {
@@ -240,7 +242,7 @@ describe('runLegacyMigration', () => {
     const second = await runLegacyMigration(s.store, s.env, '2027-01-01T00:00:00.000Z')
     expect(second.status).toBe('already-done')
     if (first.status === 'migrated' && second.status === 'already-done') {
-      expect(second.record).toEqual(first.record)
+      expect(second.record).toEqual({ ...first.record, skipped: [] })
     }
     expect((await s.adapter.listAll()).map((r) => r.key).sort()).toEqual(keysBefore)
   })
@@ -415,6 +417,7 @@ describe('old PIN hand-over', () => {
 
 /** Passes everything through, with hooks to misbehave. */
 class TestAdapter implements StorageAdapter {
+  readonly persistent = true
   rejectWrites = false
   alterKey: string | null = null
   constructor(readonly inner: MemoryStorageAdapter) {}
@@ -554,13 +557,35 @@ describe('finishLegacyMigration', () => {
     ).toBe(false)
   })
 
-  it('refuses when the migrated profiles cannot be found', async () => {
+  it('still finishes after the caretaker deleted a migrated person on purpose', async () => {
     const s = await setup(await v2WithPin(null))
     await runLegacyMigration(s.store, s.env, NOW)
     await s.store.removeProfile(WALT_ID)
-    await s.store.remove('profile', 'profile-june-guest')
+    expect(await finishLegacyMigration(s.store, s.env)).toBe(true)
+    expect(Object.keys(s.localStorage.snapshot()).some((k) => k.startsWith('keepsake:'))).toBe(false)
+  })
+
+  it('refuses while any migrated record cannot be read back', async () => {
+    const s = await setup(await v2WithPin(null))
+    await runLegacyMigration(s.store, s.env, NOW)
+    // Damage one stored visit so it no longer passes its schema.
+    const [visit] = await s.adapter.list('visit')
+    await s.adapter.write({ put: [{ ...visit, plain: { broken: true } }] })
     const before = s.localStorage.snapshot()
     expect(await finishLegacyMigration(s.store, s.env)).toBe(false)
+    expect(s.localStorage.snapshot()).toEqual(before)
+  })
+})
+
+describe('a store that forgets everything when the tab closes', () => {
+  it('neither migrates nor clears the old copy', async () => {
+    const adapter = new MemoryStorageAdapter({ persistent: false })
+    const store = await KeepsakeStore.open(adapter)
+    const s = await setup(await v2WithPin(null))
+    const before = s.localStorage.snapshot()
+    expect(await runLegacyMigration(store, s.env, NOW)).toEqual({ status: 'not-persistent' })
+    expect(await adapter.listAll()).toEqual([])
+    expect(await finishLegacyMigration(store, s.env)).toBe(false)
     expect(s.localStorage.snapshot()).toEqual(before)
   })
 })

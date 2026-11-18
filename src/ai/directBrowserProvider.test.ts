@@ -318,3 +318,11 @@ describe('serialization used by the cache test', () => {
     expect(serializeLaneTurn(laneTurn)).toBe(serializeLaneTurn({ ...laneTurn }))
   })
 })
+
+describe('DirectBrowserProvider: the person is waiting', () => {
+  it('retries a chat turn only once before giving up', async () => {
+    const { provider, fetchMock } = setup([() => fail(529, 'overloaded_error', 'busy')])
+    await expect(provider.chatTurn(context)).rejects.toMatchObject({ kind: 'overloaded' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})

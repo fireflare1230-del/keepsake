@@ -150,6 +150,10 @@ Do not re-fetch these; change them only when a request actually fails.
   says so their words can never pose as a note. This works on every model.
 - Earlier turns are re-sent as plain text only (no thinking blocks), always
   serialized the same way, so the cached prefix stays byte-identical.
+- Waiting: a chat turn times out after 20 s and retries once (the person is
+  waiting; worst case about 40 s before a calm scripted line). Summaries and
+  the key test use 90 s / 20 s with up to 3 retries. The time limit covers
+  reading the reply body too, and a cancel stops the backoff wait at once.
 
 ## 6. Safety layers (in order)
 

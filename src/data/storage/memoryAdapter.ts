@@ -8,6 +8,15 @@ import { recordKey, type StorageAdapter, type StoredRecord, type WriteBatch } fr
 export class MemoryStorageAdapter implements StorageAdapter {
   private records = new Map<string, StoredRecord>()
   private meta = new Map<string, unknown>()
+  /**
+   * Tests use the default (`true`) to stand in for a real database. The
+   * app's last-resort fallback passes `false`, which is the honest answer.
+   */
+  readonly persistent: boolean
+
+  constructor(options: { persistent?: boolean } = {}) {
+    this.persistent = options.persistent ?? true
+  }
 
   async getMeta<T>(key: string): Promise<T | undefined> {
     const value = this.meta.get(key)

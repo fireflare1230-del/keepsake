@@ -100,38 +100,46 @@ async function attemptOnce(options: CallOptions): Promise<MessagesResponse> {
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort)
 
+  // The time limit and the cancel button cover the whole exchange, including
+  // reading the reply: a reply that stalls halfway must not hang the visit.
   let response: Response
+  let body: unknown
   try {
-    response = await deps.fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': options.apiKey,
-        'anthropic-version': API_VERSION,
-        // Required by Anthropic for any call made straight from a browser.
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify(options.body),
-      signal: controller.signal,
-    })
-  } catch (error) {
-    if (signal?.aborted) throw new AiError('aborted')
-    if (timedOut) throw new AiError('timeout', { detail: `No answer after ${options.timeoutMs} ms` })
-    throw new AiError(deps.isOnline() ? 'network' : 'offline', {
-      detail: error instanceof Error ? error.message : String(error),
-    })
+    try {
+      response = await deps.fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': options.apiKey,
+          'anthropic-version': API_VERSION,
+          // Required by Anthropic for any call made straight from a browser.
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify(options.body),
+        signal: controller.signal,
+      })
+    } catch (error) {
+      if (signal?.aborted) throw new AiError('aborted')
+      if (timedOut) throw new AiError('timeout', { detail: `No answer after ${options.timeoutMs} ms` })
+      throw new AiError(deps.isOnline() ? 'network' : 'offline', {
+        detail: error instanceof Error ? error.message : String(error),
+      })
+    }
+    try {
+      body = await response.json()
+    } catch {
+      if (signal?.aborted) throw new AiError('aborted')
+      if (timedOut) {
+        throw new AiError('timeout', { detail: `The answer stopped arriving after ${options.timeoutMs} ms` })
+      }
+      body = null
+    }
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onAbort)
   }
 
   const requestId = response.headers.get('request-id') ?? undefined
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch {
-    body = null
-  }
   if (!response.ok) {
     throw errorFromResponse(response.status, body, {
       requestId,

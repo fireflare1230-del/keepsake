@@ -68,16 +68,19 @@ describe('checkLaneTurn', () => {
       expect(reasonFor(message)).toBe('quiz')
     })
 
-    it('allows the same text as a practice question', () => {
+    it('allows a question with a right answer only as a practice question', () => {
       const directive: Directive = {
         kind: 'srt-cue',
         targetId: 't1',
-        cue: 'Do you remember your wedding?',
-        answer: 'June 1962',
+        cue: 'What did you have for breakfast?',
+        answer: 'Oatmeal',
         firstOfVisit: true,
       }
-      const result = checkLaneTurn(turn('Do you remember your wedding?'), profile, directive)
+      const result = checkLaneTurn(turn('What did you have for breakfast?'), profile, directive)
       expect(result).toEqual({ ok: true })
+      // ...but even a practice question never says "do you remember".
+      const remember = checkLaneTurn(turn('Do you remember your wedding?'), profile, directive)
+      expect(remember).toMatchObject({ ok: false, reason: 'quiz' })
     })
 
     it('still flags it under an ordinary directive', () => {
@@ -186,6 +189,44 @@ describe('checkLaneTurn and the caretaker\'s "how to respond" note', () => {
     const note = 'Tell him she is at work and will be back later.'
     expect(check('Ruth is at work today.', note)).toBe('ok')
     expect(check('Ruth passed away.', note)).toBe('death')
+  })
+
+  it('never lets a note that forbids a phrase switch its check off', () => {
+    expect(check('Ruth died a long time ago.', 'Never say she died; say we miss her.')).toBe('death')
+    expect(check('Ruth is coming soon.', 'Do not say she is coming.')).toBe('death')
+  })
+})
+
+describe('checkLaneTurn: review regressions', () => {
+  const profile = {
+    topicsToAvoid: ['hospital', 'the war'],
+    people: [],
+  }
+  const cue = {
+    kind: 'srt-cue' as const,
+    targetId: 't1',
+    cue: 'Who is your helper today?',
+    answer: 'Jamie',
+    firstOfVisit: true,
+  }
+
+  it('still blocks "remember" and the date in a practice question', () => {
+    expect(checkLaneTurn(turn('Do you remember who helps you?'), profile, cue)).toMatchObject({
+      ok: false,
+      reason: 'quiz',
+    })
+    expect(checkLaneTurn(turn('What day is it today?'), profile, cue)).toMatchObject({
+      ok: false,
+      reason: 'quiz',
+    })
+    expect(checkLaneTurn(turn('Who is your helper today?'), profile, cue)).toEqual({ ok: true })
+  })
+
+  it('catches plurals and possessives of an avoided topic, and drops a leading "the"', () => {
+    for (const message of ['The hospitals were busy.', "The hospital's garden.", 'Were there wars?']) {
+      expect(checkLaneTurn(turn(message), profile)).toMatchObject({ ok: false, reason: 'avoided-topic' })
+    }
+    expect(checkLaneTurn(turn('What a warm day.'), profile)).toEqual({ ok: true })
   })
 })
 

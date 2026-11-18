@@ -5,8 +5,9 @@
  *
  *  - An ENCRYPTED BACKUP (`.keepsake`). Everything, locked with a passphrase
  *    chosen when the backup is made. This is the recovery path if the PIN is
- *    forgotten or the device is lost. Without the passphrase it is unreadable,
- *    by us or anyone.
+ *    forgotten or the device is lost. Nobody can open it without the
+ *    passphrase, but a short one (like a 4-digit PIN) can be guessed by a
+ *    determined person who has the file, so a longer passphrase is better.
  *  - A PLAIN EXPORT (`.json`). Readable by anyone who has the file, so the
  *    caretaker can keep, print, or move their own data. The API key is never
  *    put in a plain export.
@@ -91,6 +92,8 @@ export interface EncryptedExportOptions extends ExportOptions {
 const PayloadSchema = z.object({
   records: z.array(z.object({ kind: z.string(), value: z.unknown() })),
   photos: z.array(z.object({ id: z.string().min(1), data: z.string() })).default([]),
+  /** Records that could not be read when the backup was made, so a gap is never silent. */
+  unreadable: z.array(z.object({ key: z.string(), reason: z.string() })).default([]),
 })
 type Payload = z.output<typeof PayloadSchema>
 
@@ -134,7 +137,17 @@ async function buildPayload(store: KeepsakeStore, options: ExportOptions): Promi
       options.includePhotos === false
         ? []
         : photos.map((photo) => ({ id: photo.id, data: toBase64(photo.bytes) })),
+    // Keys and error text only (never content): what this backup is missing.
+    unreadable: store.problems.map((problem) => ({ key: problem.key, reason: problem.reason })),
   }
+}
+
+/**
+ * How many records on this device could not be read and so are NOT in a
+ * backup made now. Show this to the caretaker next to the backup button.
+ */
+export function unreadableCount(store: KeepsakeStore): number {
+  return store.problems.length
 }
 
 /** A readable JSON file of everything except the API key. */
@@ -210,6 +223,12 @@ export function inspectBackup(fileText: string): { format: BackupFormat; exporte
 function fromPayload(payload: Payload): Pick<BackupContents, 'items' | 'photos' | 'skipped'> {
   const items: SaveItem[] = []
   const skipped: string[] = []
+  if (payload.unreadable.length) {
+    const count = payload.unreadable.length
+    skipped.push(
+      `${count} record${count === 1 ? '' : 's'} could not be read on the device when this backup was made, so ${count === 1 ? 'it is' : 'they are'} not in it.`
+    )
+  }
   for (const record of payload.records) {
     if (!RECORD_KINDS.includes(record.kind as RecordKind)) {
       skipped.push(`A record of an unknown kind ("${record.kind}") was left out.`)

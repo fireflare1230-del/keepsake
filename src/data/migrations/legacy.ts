@@ -69,6 +69,21 @@ const strList = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 
+/**
+ * Like `strList`, but whatever it would drop is kept in `extra`: non-text items
+ * of a list under `nonText_<key>`, or a value that is not a list at all under
+ * `rawKey` (unless something is already kept there). Returns the text items.
+ */
+function strListKeeping(v: unknown, key: string, extra: Obj, rawKey: string = key): string[] {
+  if (Array.isArray(v)) {
+    const odd = v.filter((x) => typeof x !== 'string')
+    if (odd.length) extra[`nonText_${key}`] = odd
+    return v.filter((x): x is string => typeof x === 'string')
+  }
+  if (v !== undefined && v !== null && extra[rawKey] === undefined) extra[rawKey] = v
+  return []
+}
+
 /** Everything in `source` whose key is not in `known`, or undefined if none. */
 function leftovers(source: Obj, known: string[], extra: Obj = {}): Obj | undefined {
   const bag: Obj = { ...extra }
@@ -187,7 +202,14 @@ const PROFILE_KEYS = [
   'updatedAt',
 ]
 
-function migrateProfile(raw: unknown, now: string): { profile: Obj; targets: Obj[] } | null {
+const FAMILY_KEYS = ['id', 'name', 'relationship', 'notes']
+const MUSIC_KEYS = ['id', 'title', 'youtubeUrl', 'videoId']
+const TURN_KEYS = ['role', 'text', 'suggestions', 'ts']
+
+function migrateProfile(
+  raw: unknown,
+  now: string
+): { profile: Obj; targets: Obj[]; notes: string[] } | null {
   if (!isObj(raw)) return null
   const id = text(raw.id)
   const preferredName = text(raw.preferredName) ?? text(raw.name)
@@ -201,8 +223,20 @@ function migrateProfile(raw: unknown, now: string): { profile: Obj; targets: Obj
   const birthYear = Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : undefined
   if (raw.birthYear !== undefined && birthYear === undefined) extra.birthYear = raw.birthYear
 
+  const unreadableFamily: unknown[] = []
+  const familyExtraFields: Obj[] = []
   const people = list(raw.family).flatMap((entry, index) => {
-    if (!isObj(entry) || !text(entry.name)) return []
+    if (!isObj(entry) || !text(entry.name)) {
+      unreadableFamily.push(entry)
+      return []
+    }
+    const oddValues: Obj = {}
+    if (entry.relationship !== undefined && str(entry.relationship) === undefined) {
+      oddValues.relationship = entry.relationship
+    }
+    if (entry.notes !== undefined && str(entry.notes) === undefined) oddValues.notes = entry.notes
+    const rest = leftovers(entry, FAMILY_KEYS, oddValues)
+    if (rest) familyExtraFields.push({ index, ...rest })
     return [
       {
         id: text(entry.id) ?? `${id}-person-${index}`,
@@ -215,12 +249,20 @@ function migrateProfile(raw: unknown, now: string): { profile: Obj; targets: Obj
   })
 
   // Songs become memory prompts. The link is only ever opened by the caretaker.
+  const unreadableMusic: unknown[] = []
+  const musicExtraFields: Obj[] = []
   const memoryPrompts = list(raw.favoriteMusic).flatMap((entry, index) => {
-    if (!isObj(entry)) return []
-    const videoId = text(entry.videoId)
-    const link = text(entry.youtubeUrl) ?? (videoId ? `https://www.youtube.com/watch?v=${videoId}` : undefined)
-    const title = text(entry.title) ?? link
-    if (!title) return []
+    const videoId = isObj(entry) ? text(entry.videoId) : undefined
+    const link = isObj(entry)
+      ? (text(entry.youtubeUrl) ?? (videoId ? `https://www.youtube.com/watch?v=${videoId}` : undefined))
+      : undefined
+    const title = isObj(entry) ? (text(entry.title) ?? link) : undefined
+    if (!isObj(entry) || !title) {
+      unreadableMusic.push(entry)
+      return []
+    }
+    const rest = leftovers(entry, MUSIC_KEYS)
+    if (rest) musicExtraFields.push({ index, ...rest })
     return [
       {
         id: text(entry.id) ?? `${id}-song-${index}`,
@@ -253,13 +295,27 @@ function migrateProfile(raw: unknown, now: string): { profile: Obj; targets: Obj
 
   const favoritesRaw = isObj(raw.favorites) ? raw.favorites : {}
   const favoriteKeys = ['sports', 'drinks', 'foods', 'shows', 'hobbies']
-  const favorites = Object.fromEntries(favoriteKeys.map((key) => [key, strList(favoritesRaw[key])]))
-  const otherFavorites = leftovers(favoritesRaw, favoriteKeys)
+  const favoritesNotLists: Obj = {}
+  const favorites = Object.fromEntries(
+    favoriteKeys.map((key) => {
+      const value = favoritesRaw[key]
+      if (Array.isArray(value)) return [key, strListKeeping(value, `favorites_${key}`, extra)]
+      if (value !== undefined && value !== null) favoritesNotLists[key] = value
+      return [key, []]
+    })
+  )
+  const otherFavorites = leftovers(favoritesRaw, favoriteKeys, favoritesNotLists)
   if (otherFavorites) extra.favorites = otherFavorites
+  // A favorites value that is not even an object (for example plain text).
+  if (raw.favorites !== undefined && raw.favorites !== null && !isObj(raw.favorites)) {
+    extra.favorites = raw.favorites
+  }
+
+  const topicsToAvoid = strListKeeping(raw.topicsToAvoid, 'topicsToAvoid', extra)
 
   // Each old "gentle fact" becomes a draft practice target. It stays switched
   // off until the caretaker writes a cue question for it.
-  const targets = strList(raw.factsToReinforce)
+  const targets = strListKeeping(raw.factsToReinforce, 'factsToReinforce', extra)
     .filter((fact) => fact.trim())
     .map((fact, index) => ({
       id: `${id}-fact-${index}`,
@@ -272,7 +328,41 @@ function migrateProfile(raw: unknown, now: string): { profile: Obj; targets: Obj
       updatedAt,
     }))
 
+  if (unreadableFamily.length) extra.unreadableFamily = unreadableFamily
+  if (familyExtraFields.length) extra.familyExtraFields = familyExtraFields
+  if (unreadableMusic.length) extra.unreadableMusic = unreadableMusic
+  if (musicExtraFields.length) extra.musicExtraFields = musicExtraFields
+
+  const notes: string[] = []
+  const note = (condition: boolean, line: string) => {
+    if (condition) notes.push(line)
+  }
+  note(
+    unreadableFamily.length > 0,
+    `Some family entries for ${preferredName} could not be read and were kept as notes.`
+  )
+  note(
+    familyExtraFields.length > 0,
+    `Some details on a family member for ${preferredName} were kept as notes because they did not fit.`
+  )
+  note(
+    unreadableMusic.length > 0,
+    `Some songs for ${preferredName} could not be read and were kept as notes.`
+  )
+  note(
+    musicExtraFields.length > 0,
+    `Some details on a song for ${preferredName} were kept as notes because they did not fit.`
+  )
+  note(
+    Object.keys(extra).some((k) => k.startsWith('nonText_')) ||
+      [raw.topicsToAvoid, raw.factsToReinforce, ...Object.values(favoritesNotLists)].some(
+        (v) => v !== undefined && v !== null && !Array.isArray(v)
+      ),
+    `Some list items for ${preferredName} were not plain text and were kept as notes.`
+  )
+
   return {
+    notes,
     profile: {
       id,
       name: text(raw.name) ?? preferredName,
@@ -283,7 +373,7 @@ function migrateProfile(raw: unknown, now: string): { profile: Obj; targets: Obj
       people,
       memoryPrompts,
       favorites,
-      topicsToAvoid: strList(raw.topicsToAvoid),
+      topicsToAvoid,
       createdAt,
       updatedAt,
       legacy: leftovers(raw, PROFILE_KEYS, extra),
@@ -323,7 +413,11 @@ function migrateSummary(raw: unknown, extra: Obj): Obj | undefined {
   }
 }
 
-function migrateVisit(raw: unknown, fallbackProfileId: string, now: string): Obj | null {
+function migrateVisit(
+  raw: unknown,
+  fallbackProfileId: string,
+  now: string
+): { visit: Obj; notes: string[] } | null {
   if (!isObj(raw)) return null
   const id = text(raw.id)
   if (!id) return null
@@ -341,12 +435,29 @@ function migrateVisit(raw: unknown, fallbackProfileId: string, now: string): Obj
     extra.transcript = raw.transcript
   }
   const unreadableTurns: unknown[] = []
-  const transcript = list(raw.transcript).flatMap((turn) => {
+  const turnRoles: Obj[] = []
+  const turnExtraFields: Obj[] = []
+  const transcript = list(raw.transcript).flatMap((turn, index) => {
     if (!isObj(turn) || typeof turn.text !== 'string') {
       unreadableTurns.push(turn)
       return []
     }
+    // 'patient' was the old name for the person (and 'user' an early alias), so
+    // those need no note.
+    const knownRoles = ['lane', 'patient', 'person', 'user']
+    if (turn.role !== undefined && !(typeof turn.role === 'string' && knownRoles.includes(turn.role))) {
+      turnRoles.push({ index, role: turn.role })
+    }
     const chips = strList(turn.suggestions)
+    const oddTurn: Obj = {}
+    if (Array.isArray(turn.suggestions)) {
+      const odd = turn.suggestions.filter((x) => typeof x !== 'string')
+      if (odd.length) oddTurn.nonTextSuggestions = odd
+    } else if (turn.suggestions !== undefined && turn.suggestions !== null) {
+      oddTurn.suggestions = turn.suggestions
+    }
+    const restOfTurn = leftovers(turn, TURN_KEYS, oddTurn)
+    if (restOfTurn) turnExtraFields.push({ index, ...restOfTurn })
     return [
       {
         role: turn.role === 'lane' ? 'lane' : 'person',
@@ -358,9 +469,20 @@ function migrateVisit(raw: unknown, fallbackProfileId: string, now: string): Obj
   })
 
   if (unreadableTurns.length) extra.unreadableTurns = unreadableTurns
+  if (turnRoles.length) extra.turnRoles = turnRoles
+  if (turnExtraFields.length) extra.turnExtraFields = turnExtraFields
+
+  const notes: string[] = []
+  const when = `the visit on ${startedAt.slice(0, 10)}`
+  if (turnRoles.length) {
+    notes.push(`Some speaker labels in ${when} were kept as notes because they did not fit.`)
+  }
+  if (turnExtraFields.length) {
+    notes.push(`Some details on messages in ${when} were kept as notes because they did not fit.`)
+  }
 
   const duration = Number(raw.durationSec)
-  return {
+  const visit: Obj = {
     id,
     profileId: text(raw.profileId) ?? fallbackProfileId,
     startedAt,
@@ -376,6 +498,7 @@ function migrateVisit(raw: unknown, fallbackProfileId: string, now: string): Obj
     mode: raw.mode === 'ai' || raw.mode === 'scripted' ? raw.mode : undefined,
     legacy: leftovers(raw, VISIT_KEYS, extra),
   }
+  return { visit, notes }
 }
 
 /* ------------------------------- the migration ---------------------------- */
@@ -421,16 +544,21 @@ export function migrateLegacy(
     const id = String(migrated.profile.id)
     if (!add('profile', migrated.profile, `The profile for ${migrated.profile.preferredName}`)) return
     profileIds.push(id)
+    report.skipped.push(...migrated.notes)
     migrated.targets.forEach((target) => add('srtTarget', target, `A gentle fact for ${migrated.profile.preferredName}`))
   })
 
   for (const profileId of profileIds) {
     list(snapshot.visits[profileId]).forEach((raw, index) => {
-      const visit = migrateVisit(raw, profileId, now)
-      if (!visit) {
+      const migrated = migrateVisit(raw, profileId, now)
+      if (!migrated) {
         report.skipped.push(`Visit ${index + 1} for ${profileId} had no id and could not be read.`)
         if (raw !== undefined && raw !== null) unreadable.push({ what: 'A visit', value: raw })
-      } else add('visit', { ...visit, profileId }, `A visit on ${String(visit.startedAt).slice(0, 10)}`)
+      } else {
+        const { visit } = migrated
+        report.skipped.push(...migrated.notes)
+        add('visit', { ...visit, profileId }, `A visit on ${String(visit.startedAt).slice(0, 10)}`)
+      }
     })
 
     const progress = snapshot.progress[profileId]
@@ -450,23 +578,31 @@ export function migrateLegacy(
 
     const draft = snapshot.drafts[profileId]
     if (isObj(draft)) {
-      const visit = migrateVisit(draft.visit, profileId, now)
-      if (visit) {
+      const migrated = migrateVisit(draft.visit, profileId, now)
+      if (migrated) {
+        report.skipped.push(...migrated.notes)
         add(
           'draft',
           {
             profileId,
-            visit: { ...visit, profileId, schemaVersion: SCHEMA_VERSION },
+            visit: { ...migrated.visit, profileId, schemaVersion: SCHEMA_VERSION },
             stepIndex: Math.max(0, Math.round(Number(draft.stepIndex)) || 0),
             savedAt: text(draft.savedAt) ?? now,
           },
           'An unfinished visit'
         )
+      } else {
+        report.skipped.push('An unfinished visit could not be read.')
+        unreadable.push({ what: 'An unfinished visit', value: draft })
       }
     }
 
     list(snapshot.learned[profileId]).forEach((raw) => {
       if (isObj(raw)) add('learnedFact', { ...raw, profileId }, 'Something Lane noticed')
+      else if (raw !== undefined && raw !== null) {
+        report.skipped.push('Something Lane noticed could not be read.')
+        unreadable.push({ what: 'Something Lane noticed', value: raw })
+      }
     })
   }
 

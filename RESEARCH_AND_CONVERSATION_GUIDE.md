@@ -1,6 +1,10 @@
 # Keepsake — Research & Conversation Guide
 
-This guide is the evidence base behind Lane's behavior. It is written for
+This guide lists the published caregiving and reminiscence research that
+Lane's behavior draws on. Keepsake is a general wellness and family
+connection tool, not a medical device: it is designed using this research,
+and it has not itself been studied or shown to have any clinical effect.
+It has only been used by its builder with his own grandfather. It is written for
 both humans (caretakers, reviewers) and for the builder: **every rule here
 is enforced in the product** — in Lane's system prompt
 (`src/features/lane/prompt.ts`), in the scripted playbook
@@ -26,15 +30,15 @@ habits cause real harm:
   the correction, this delivers fresh grief every time, with no lasting
   benefit.
 
-The clinical consensus is the opposite pattern: **support memory rather
-than testing it** — share, cue, repeat, reminisce, validate.
+Published caregiving guidance recommends the opposite pattern: **support
+memory rather than testing it** — share, cue, repeat, reminisce, validate.
 
-## 2. The evidence base → where it lives in Keepsake
+## 2. The research the design draws on → where it lives in Keepsake
 
 | Technique | Core idea | In Keepsake |
 |---|---|---|
 | **Spaced Retrieval Training (SRT)** | Reinforce one reassuring fact by warmly restating it over time; leans on preserved procedural memory. | "Gentle facts to reinforce" profile field. Lane restates exactly **one** fact per visit, always as a statement, never a quiz. |
-| **Reminiscence Therapy** | Revisiting preserved early-life memories improves mood and connection. | Ten rotating life themes, favoring early life, shown as a friendly topic card. |
+| **Reminiscence Therapy** | Published studies report that revisiting preserved early-life memories can support mood and connection. | Ten rotating life themes, favoring early life, shown as a friendly topic card. |
 | **"Share, don't test" communication** | State the memory and invite a feeling instead of demanding a fact. | Hard-coded into Lane's system prompt and the entire scripted playbook. |
 | **Errorless learning** | Remove opportunities to fail; success is designed in. | Tap-able answer chips instead of blank boxes; every chip is a "right answer"; an easy exit ("I'm not sure") is always offered. |
 | **Validation therapy** | Respond to the emotion, never argue with the reality. | Lane's rule 6; mood acknowledgments validate rather than fix. |

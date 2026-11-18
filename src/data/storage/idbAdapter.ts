@@ -13,6 +13,7 @@ const META = 'meta'
  *   meta     small plain values (vault salt, migration status)
  */
 export class IdbStorageAdapter implements StorageAdapter {
+  readonly persistent = true
   private dbPromise: Promise<IDBPDatabase> | null = null
 
   constructor(private readonly name: string = DB_NAME) {}
@@ -56,10 +57,18 @@ export class IdbStorageAdapter implements StorageAdapter {
     const records = tx.objectStore(RECORDS)
     const meta = tx.objectStore(META)
     const work: Promise<unknown>[] = []
-    for (const key of batch.delete ?? []) work.push(records.delete(key))
-    for (const record of batch.put ?? []) work.push(records.put(record))
-    for (const key of batch.deleteMeta ?? []) work.push(meta.delete(key))
-    for (const [key, value] of Object.entries(batch.setMeta ?? {})) work.push(meta.put(value, key))
+    try {
+      for (const key of batch.delete ?? []) work.push(records.delete(key))
+      for (const record of batch.put ?? []) work.push(records.put(record))
+      for (const key of batch.deleteMeta ?? []) work.push(meta.delete(key))
+      for (const [key, value] of Object.entries(batch.setMeta ?? {})) work.push(meta.put(value, key))
+    } catch (error) {
+      // A request can fail before it is even queued (a value that cannot be
+      // stored). Abort, or IndexedDB would commit the requests queued so far.
+      tx.abort()
+      await Promise.allSettled([...work, tx.done])
+      throw error
+    }
     await Promise.all([...work, tx.done])
   }
 

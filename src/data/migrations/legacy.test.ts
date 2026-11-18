@@ -329,6 +329,117 @@ describe('the damaged fixture', () => {
   })
 })
 
+describe('lossless edge cases', () => {
+  const ID = 'profile-walt-edge'
+  const oddProfile = {
+    id: ID,
+    name: 'Walt',
+    preferredName: 'Walt',
+    family: [
+      { id: 'f1', name: 'Ruth', relationship: 'wife', pet: 'Biscuit the beagle' },
+      'Aunt Mabel on the porch',
+      { relationship: 'brother' },
+    ],
+    favoriteMusic: [
+      { title: 'Truckin Blues', youtubeUrl: 'https://youtu.be/abc', mood: 'cheerful' },
+      'Convoy',
+      { id: 'm2' },
+    ],
+    favorites: { foods: ['pie', 42], drinks: 'black coffee', sports: [] },
+    topicsToAvoid: ['the accident', { topic: 'the old depot' }],
+    factsToReinforce: 'I drove a blue Kenworth',
+  }
+  const oddVisit = {
+    id: 'visit-edge',
+    date: '2024-05-05T10:00:00.000Z',
+    transcript: [
+      { role: 'lane', text: 'Hello Walt', suggestions: ['Hi', 7], mood: 'warm' },
+      { role: 'patient', text: 'Hello there' },
+      { role: 'narrator', text: 'A quiet pause' },
+    ],
+  }
+  const snapshot: LegacySnapshot = {
+    schemaVersion: 2,
+    profiles: [oddProfile],
+    visits: { [ID]: [oddVisit] },
+    progress: {},
+    drafts: { [ID]: { visit: 'not a visit', stepIndex: 1 } },
+    learned: { [ID]: ['Walt likes pie', { value: 'Walt drove a Kenworth', kind: 'fact' }] },
+  }
+  const result = migrateLegacy(snapshot, NOW)
+  const out = JSON.stringify(result.items)
+  const unreadable = JSON.stringify(
+    (ofKind(result.items, 'settings')[0].legacy as { unreadable: unknown[] }).unreadable
+  )
+  const skipped = result.report.skipped.join('\n')
+
+  it('keeps every produced record valid', () => {
+    for (const item of result.items) {
+      expect(() => RECORD_SCHEMAS[item.kind].parse(item.value)).not.toThrow()
+    }
+  })
+
+  it('keeps unreadable and extra family details', () => {
+    expect(out).toContain('Aunt Mabel on the porch')
+    expect(out).toContain('"brother"')
+    expect(out).toContain('Biscuit the beagle')
+    expect(skipped).toContain('family entries for Walt')
+    expect(skipped).toContain('details on a family member for Walt')
+  })
+
+  it('keeps unreadable and extra song details', () => {
+    expect(out).toContain('Convoy')
+    expect(out).toContain('"m2"')
+    expect(out).toContain('cheerful')
+    expect(skipped).toContain('songs for Walt')
+    expect(skipped).toContain('details on a song for Walt')
+  })
+
+  it('keeps list items that are not text', () => {
+    expect(out).toContain('nonText_favorites_foods')
+    expect(out).toContain('42')
+    expect(out).toContain('black coffee')
+    expect(out).toContain('the old depot')
+    expect(out).toContain('I drove a blue Kenworth')
+    expect(skipped).toContain('list items for Walt were not plain text')
+  })
+
+  it('records odd speaker labels, but not the old "patient" label', () => {
+    const visit = ofKind(result.items, 'visit')[0]
+    expect(visit.legacy).toMatchObject({
+      turnRoles: [{ index: 2, role: 'narrator' }],
+      turnExtraFields: [{ index: 0, mood: 'warm', nonTextSuggestions: [7] }],
+    })
+    expect(JSON.stringify(visit.legacy)).not.toContain('patient')
+    expect(skipped).toContain('speaker labels in the visit on 2024-05-05')
+    expect(skipped).toContain('details on messages in the visit on 2024-05-05')
+  })
+
+  it('keeps a draft whose visit cannot be read', () => {
+    expect(unreadable).toContain('not a visit')
+    expect(result.report.skipped).toContain('An unfinished visit could not be read.')
+  })
+
+  it('keeps a learned fact that is not an object', () => {
+    expect(unreadable).toContain('Walt likes pie')
+    expect(result.report.skipped).toContain('Something Lane noticed could not be read.')
+    // The object-shaped entry is not a full fact either, so it is kept too.
+    expect(unreadable).toContain('Walt drove a Kenworth')
+  })
+
+  it('is deterministic', () => {
+    expect(migrateLegacy(snapshot, NOW)).toEqual(result)
+  })
+
+  it('still skips nothing for the clean v2 fixture', () => {
+    const clean = migrateLegacy(snapshotOf(legacyV2Storage()), NOW)
+    expect(clean.report.skipped).toEqual([])
+    for (const item of clean.items) {
+      expect(() => RECORD_SCHEMAS[item.kind].parse(item.value)).not.toThrow()
+    }
+  })
+})
+
 describe('backup files', () => {
   it('accepts an old backup object', () => {
     const snap = legacySnapshotFromBackup(legacyBackupFile())

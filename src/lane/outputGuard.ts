@@ -43,6 +43,10 @@ const IDENTITY =
 const QUIZ =
   /\bdo you (?:remember|recall|know (?:who|what (?:day|year|month)|where you are|my name))\b|\bcan you (?:remember|recall|tell me (?:what (?:day|year|month)|who|your))\b|\bwhat (?:year|month|day|date) is (?:it|this|today)\b|\bwho is the president\b|\bwhat(?:'s| is) my name\b|\bwhat did you (?:have|eat) for (?:breakfast|lunch|dinner)\b|\blet(?:'s| us) (?:test|see if you)\b/
 
+/** Still never allowed in a practice question: the prompt forbids "remember", and dates are quizzing. */
+const QUIZ_EVEN_IN_PRACTICE =
+  /\b(?:do|can|could) you (?:remember|recall)\b|\bwhat (?:year|month|day|date) is (?:it|this|today)\b|\bwhat(?:'s| is) my name\b/
+
 const CORRECTION =
   /\byou (?:already|just) (?:told|said|asked|mentioned)\b|\bas i (?:said|told you|mentioned)\b|\bthat(?:'s| is) (?:not right|wrong|incorrect|not true)\b|(?:^|[.!?] )no, (?:that|it|you|he|she|they)\b|\bactually, (?:it|you|he|she|that)\b|\byou(?:'re| are) (?:wrong|mistaken|confused)\b/
 
@@ -83,18 +87,22 @@ export function checkLaneTurn(
     if (claim.test(spoken)) return fail('identity', `claimed to be ${name}`)
   }
 
-  // A practice question is the one question with a right answer that is allowed.
-  if (directive?.kind !== 'srt-cue') {
-    const quiz = QUIZ.exec(spoken)
-    if (quiz) return fail('quiz', quiz[0])
-  }
+  // A practice question is the one question with a right answer that is
+  // allowed, but even it never says "do you remember" or asks the date.
+  const quiz = (directive?.kind === 'srt-cue' ? QUIZ_EVEN_IN_PRACTICE : QUIZ).exec(spoken)
+  if (quiz) return fail('quiz', quiz[0])
   const correction = CORRECTION.exec(spoken)
   if (correction) return fail('correction', correction[0])
 
   for (const topic of profile.topicsToAvoid) {
-    const words = topic.trim().toLowerCase()
+    // "the war" is matched as "war"; plurals and possessives count too
+    // ("hospital" also catches "hospitals" and "hospital's").
+    const words = topic
+      .trim()
+      .toLowerCase()
+      .replace(/^(the|a|an|his|her|their|my) /, '')
     if (words.length < 3) continue
-    if (new RegExp(`(^|[^a-z0-9])${escape(words)}([^a-z0-9]|$)`).test(spoken)) {
+    if (new RegExp(`(^|[^a-z0-9])${escape(words)}(?:s|es|'s)?([^a-z0-9]|$)`).test(spoken)) {
       return fail('avoided-topic', topic.trim())
     }
   }
@@ -103,16 +111,19 @@ export function checkLaneTurn(
     if (person.status === 'living') continue
     const first = person.name.trim().split(/\s+/)[0]?.toLowerCase()
     if (!first || first.length < 2) continue
-    // The caretaker's own note on how to respond wins, but only for the very
-    // framing it asks for: a note saying "tell him she is at work" allows
-    // "Ruth is at work"; a note saying "say she loved him" allows neither.
+    const said = (verbs: string) =>
+      new RegExp(`\\b${escape(first)}\\b[^.!?]{0,40}\\b(?:${verbs})\\b`).test(spoken)
+    // Announcing a death bluntly is never allowed, whatever the note says.
+    if (said(DEATH_WORDS)) return fail('death', person.name.trim())
+    // Saying they are alive or coming is allowed only when the caretaker's
+    // own note asks for exactly that, and the note does not forbid it
+    // ("say she is at work" allows "Ruth is at work"; "never say she is
+    // coming" does not).
     const note = normalize(person.preferredResponse ?? '')
-    for (const verbs of [DEATH_WORDS, ALIVE_WORDS]) {
-      if (note && new RegExp(`\\b(?:${verbs})\\b`).test(note)) continue
-      if (new RegExp(`\\b${escape(first)}\\b[^.!?]{0,40}\\b(?:${verbs})\\b`).test(spoken)) {
-        return fail('death', person.name.trim())
-      }
-    }
+    const noteAsks =
+      new RegExp(`\\b(?:${ALIVE_WORDS})\\b`).test(note) &&
+      !/\b(?:never|not|don't|do not|avoid|no)\b/.test(note)
+    if (!noteAsks && said(ALIVE_WORDS)) return fail('death', person.name.trim())
   }
 
   const medical = MEDICAL.exec(spoken)

@@ -265,6 +265,9 @@ export class LaneSession {
     this.state = after.state
     if (after.distress) this.logDistress(after.distress)
     if (after.step.kind === 'end') this.finish()
+    // The AI itself flagged a possible emergency. Lane goes quiet and only the
+    // calm "get the caretaker" panel shows. The line stays in the visit log.
+    if (after.step.kind === 'pause') return this.update(null, null)
     return this.update(outcome.turn, outcome.source)
   }
 

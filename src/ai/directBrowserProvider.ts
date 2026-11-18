@@ -28,7 +28,13 @@ const EPHEMERAL = { type: 'ephemeral' } as const
 /** Room for a short reply plus the model's own (hidden) thinking. */
 const CHAT_MAX_TOKENS = 2048
 const SUMMARY_MAX_TOKENS = 4096
-const CHAT_TIMEOUT_MS = 30_000
+/**
+ * The person is waiting for each chat turn, so a slow turn gives up sooner
+ * and retries only once: at worst about 40 seconds before a calm scripted
+ * line, instead of minutes. Summaries run after the visit and can wait.
+ */
+const CHAT_TIMEOUT_MS = 20_000
+const CHAT_MAX_RETRIES = 1
 const SUMMARY_TIMEOUT_MS = 90_000
 const TEST_TIMEOUT_MS = 20_000
 
@@ -82,7 +88,7 @@ export class DirectBrowserProvider implements AiProvider {
         format: { type: 'json_schema', schema: LANE_TURN_JSON_SCHEMA },
       },
     }
-    return this.structured('chat', body, CHAT_TIMEOUT_MS, context.signal, parseLaneTurn)
+    return this.structured('chat', body, CHAT_TIMEOUT_MS, context.signal, parseLaneTurn, CHAT_MAX_RETRIES)
   }
 
   async summarizeVisit(request: SummaryRequest): Promise<VisitSummary> {
@@ -139,11 +145,12 @@ export class DirectBrowserProvider implements AiProvider {
     body: Record<string, unknown> & { model: string },
     timeoutMs: number,
     signal: AbortSignal | undefined,
-    parse: (raw: unknown) => T
+    parse: (raw: unknown) => T,
+    maxRetries?: number
   ): Promise<T> {
     let lastProblem = ''
     for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await this.send(kind, body, timeoutMs, signal)
+      const response = await this.send(kind, body, timeoutMs, signal, maxRetries)
       if (response.stop_reason === 'refusal') {
         // Asking the same thing again would be declined again.
         throw new AiError('refused', { detail: 'The model declined this request.' })

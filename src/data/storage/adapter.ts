@@ -37,6 +37,12 @@ export interface WriteBatch {
 }
 
 export interface StorageAdapter {
+  /**
+   * False when nothing survives closing the tab. Anything that deletes the
+   * only other copy of the family's data (finishing the old-app migration)
+   * must refuse to run on a store that is not persistent.
+   */
+  readonly persistent: boolean
   getMeta<T>(key: string): Promise<T | undefined>
   get(kind: string, id: string): Promise<StoredRecord | undefined>
   /** All records of a kind, optionally only one person's. */

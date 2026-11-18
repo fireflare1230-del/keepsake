@@ -2,9 +2,8 @@
 
 ## Current phase
 
-Phases 1 (data layer + privacy) and 2 (AI provider) are DONE and committed.
-Phase 3 (Lane engine, `src/lane/`) is in progress. Running unattended:
-Phase 3 → Phase 9 review, then stop. Phases 4-8 are NOT started.
+Phases 1, 2, and 3 are DONE and committed. Phase 9 review of that work is
+next, then stop. Phases 4-8 are NOT started.
 
 ## Done
 
@@ -50,7 +49,21 @@ Phase 2, all in `src/ai/` (import from `src/ai/index.ts` only):
   "Let's take a little breather"). `proxyProvider.ts`: "not configured" stub.
 - `src/ui/dev/CostPanel.tsx`: dev-only token/cost panel (not in prod builds).
 - API facts verified once and written in `docs/ARCHITECTURE.md` §5.
-- Tests: 432 unit tests total. All green.
+
+Phase 3, all in `src/lane/` (import from `src/lane/index.ts`; no React):
+
+- `safety.ts`: word screen run before any AI call; high = pause + "Get
+  [caretaker]" panel with `tel:` link; mild = comfort and no practice.
+- `machine.ts`: pure state machine (greeting → mood → reminiscence/practice →
+  winding-down → goodbye, distress from anywhere); visit length limits.
+- `srt.ts`: practice engine (answer first, gaps 0s-16 min, drop back on a
+  miss, "learned" after 3 first-try visits). `systemPrompt.ts`: Lane's rules
+  with reasons (`LANE_PROMPT_VERSION`), profile block, per-turn app notes.
+- `outputGuard.ts`: blocks replies that claim to be human, quiz, correct,
+  name an avoided topic, mishandle a death, or give medical advice.
+- `scripts.ts`: greeting + safe line per step. `session.ts`: `LaneSession`
+  ties it together. `summary.ts`: caretaker summary with scripted fallback.
+- 10 conversation fixtures (`src/lane/fixtures/`). Tests: 805 total, 6 e2e.
 
 ## Decisions + why
 

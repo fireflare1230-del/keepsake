@@ -68,6 +68,20 @@ export function backoffDelayMs(attempt: number, random: () => number): number {
   return Math.round(ceiling * (0.5 + random() / 2))
 }
 
+/** Resolve when `wait` ends or `signal` aborts, whichever comes first. */
+function abortable(wait: Promise<void>, signal?: AbortSignal): Promise<void> {
+  if (!signal) return wait
+  return new Promise((resolve) => {
+    const done = () => {
+      signal.removeEventListener('abort', done)
+      resolve()
+    }
+    if (signal.aborted) return done()
+    signal.addEventListener('abort', done)
+    wait.then(done, done)
+  })
+}
+
 function isMessagesResponse(value: unknown): value is MessagesResponse {
   return !!value && typeof value === 'object' && Array.isArray((value as MessagesResponse).content)
 }
@@ -142,7 +156,8 @@ export async function callMessages(options: CallOptions): Promise<MessagesRespon
       const asked = failure.retryAfterSec
       if (asked !== undefined && asked > MAX_RETRY_AFTER_SEC) throw failure
       const wait = Math.max(backoffDelayMs(attempt, options.deps.random), (asked ?? 0) * 1000)
-      await options.deps.sleep(wait)
+      // Cancelling must not wait out the pause: an emergency stops it at once.
+      await abortable(options.deps.sleep(wait), options.signal)
       if (options.signal?.aborted) throw new AiError('aborted')
     }
   }

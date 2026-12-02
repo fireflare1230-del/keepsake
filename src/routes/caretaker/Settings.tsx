@@ -322,6 +322,33 @@ export default function Settings() {
         )}
       </section>
 
+      {/* ---------------------------- who to call ----------------------------- */}
+      <section className="card mt-6" aria-labelledby="helper-heading">
+        <h2 id="helper-heading" className="text-2xl">
+          Who to call for help
+        </h2>
+        <p className="mt-2 text-base text-ink-muted">
+          If your loved one taps &ldquo;I need help&rdquo; or seems upset during a visit, Lane
+          pauses and shows a large button with this name and a way to call you.
+        </p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <Field
+            label="Your first name"
+            value={settings.caretakerName ?? ''}
+            onChange={(e) => persist({ ...settings, caretakerName: e.target.value || undefined })}
+            autoComplete="given-name"
+          />
+          <Field
+            label="Your phone number"
+            type="tel"
+            inputMode="tel"
+            value={settings.caretakerPhone ?? ''}
+            onChange={(e) => persist({ ...settings, caretakerPhone: e.target.value || undefined })}
+            autoComplete="tel"
+          />
+        </div>
+      </section>
+
       {/* -------------------------------- PIN --------------------------------- */}
       <section className="card mt-6" aria-labelledby="pin-heading">
         <h2 id="pin-heading" className="text-2xl">

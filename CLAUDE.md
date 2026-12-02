@@ -22,7 +22,11 @@ Structure and reasons are in `docs/ARCHITECTURE.md`.
 
 - Phases are in `PROGRESS.md`, in order. Each phase: short plan → implement →
   `npm run verify` (+ `npm run e2e` if UI changed) → update `PROGRESS.md` →
-  one commit `phase N: <summary>` → stop with a 5-line recap.
+  one commit `phase N: <summary>` → `git push origin master` → stop with a
+  5-line recap.
+- GitHub is the source of truth (the owner works from two computers). Every
+  session starts with `git pull` in `v2/` and ends with every green commit
+  pushed. Never leave verified work only on one machine.
 - `PROGRESS.md` stays under 120 lines: Current phase; Done (with file paths);
   Decisions + why; Open issues; Exact next step. Overwrite stale content.
 - Ask the owner before: adding a runtime dependency over ~30 kB gzipped,

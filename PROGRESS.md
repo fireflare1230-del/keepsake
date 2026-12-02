@@ -2,39 +2,38 @@
 
 ## Summary for Aven (read this first)
 
-**Where things stand.** Phases 1, 2, and 3 are built, tested, and committed
-locally, plus a Phase 9 review of that work with its fixes. Nothing was
-pushed or deployed. Phases 4-8 were not started, as you asked.
+**Where things stand (Dec 1, 2026).** Phases 1-3 + their review are done and
+pushed to GitHub. Phase 4 is partly done: with an AI key, `/visit` now runs on
+the new Lane engine (`src/patient/LaneVisit.tsx`); without a key, the old
+scripted visit still runs, so the no-signup demo keeps working. Phase 8's
+pitch page is in `docs/PITCH_NOTES.md`. Home folder is now only
+`Desktop/Projects/Keepsake`; other computers: `docs/NEW-LAPTOP.md`.
 
-**What works now (as tested code, not yet on screen).**
-- Encrypted storage: once a PIN is set, the life story, visits, notes,
-  photos, and API key are locked on the device. Backups, plain exports,
-  restore, and "delete everything" all work.
-- Safe move of your existing data from the old app, checked record by record,
-  with the old copy kept until the new screens say it is safe to remove.
-- The AI connection: talks to Anthropic with your key, caches the long
-  prompt so turns are cheap, retries politely, and never shows the person an
-  error.
-- Lane's brain: a word check that spots emergencies before the AI is asked,
-  the visit flow, the practice-question engine, Lane's written rules, a
-  last check on every reply, and a caretaker summary after each visit.
+**Built and tested, not yet on screen:** encrypted storage + backups, the
+checked move of old data, and the AI connection (cached, polite retries).
+Lane's brain (safety word check, visit flow, practice engine, output guard,
+summary) IS now on screen for AI visits.
 
-**Important: the app you can open today has NOT changed in behavior.** Its
-screens still use the old storage. The new parts plug in when Phases 4-5
-rebuild the screens. The only visible changes: no cloud backup, songs are a
-link instead of an embedded video, and gentler wording on the landing page.
+**What changed on screen.** AI visits: one gentle chat, mood cards, a stop
+button and a "Get [caretaker]" button always in the same spot, and the
+engine's safety panel with a call link. Settings has a new "Who to call for
+help" card. The caretaker screens still use the old storage;
+`src/patient/bridge.ts` turns each new visit into the old format so the
+dashboard, log, and streaks keep working. The bridge goes away in Phase 5.
 
-**What to test yourself.** `npm run verify` and `npm run e2e` (both pass).
-Open the app and click around: it should behave as before. When Phase 5 adds
-the "test key" button, try your real key once and watch the dev cost panel
-(bottom left, dev mode only) show "cache read" tokens from the second turn.
+**What to test yourself.** Add your key in Settings, then do one real visit
+and tap "Get [your name]" once. The dev cost panel (bottom left, dev mode
+only) should show "cache read" tokens from the second turn.
 
-**Decisions for you to review** are numbered below. **What's left:** Phase 4 visit screens, Phase 5 caretaker area, Phase 6
-offline/PWA, Phase 7 deploy, Phase 8 business docs. See `docs/SPEC.md` §5-7.
+**Decisions for you to review** are numbered below. **What's left:** rest of
+Phase 4 (photo moments + practice question on the new screen, Playwright e2e
+at both iPad sizes), Phase 5 caretaker area on the encrypted store, Phase 6
+offline/PWA, Phase 7 CI deploy, rest of Phase 8 (BUSINESS.md). `docs/SPEC.md` §5-7.
 
 ## Current phase
 
-Phases 1-3 and their Phase 9 review are done. Stopped here; next is Phase 4.
+Phase 4 in progress: AI visit screen built and tested (8 RTL tests); not yet
+e2e-tested and never run against the real API (no key on this machine).
 
 ## Done
 
@@ -60,7 +59,10 @@ Phases 1-3 and their Phase 9 review are done. Stopped here; next is Phase 4.
   the old PIN hash left unencrypted; a half-saved restore; silent gaps in the
   "lossless" migration and in backups; slow-reply waits; overclaiming copy in
   `README.md`, `src/routes/Landing.tsx`, `RESEARCH_AND_CONVERSATION_GUIDE.md`.
-- Tests: 854 unit tests, 6 e2e (2 iPad sizes + built-site CSP). All green.
+- Phase 4 (part): `src/patient/LaneVisit.tsx` (+ test), `bridge.ts`,
+  `legacyProfileForLane` in `data/migrations/legacy.ts`, route switch in
+  `routes/CheckIn.tsx`, caretaker name/phone in Settings.
+- Tests: 862 unit tests, 6 e2e (2 iPad sizes + built-site CSP).
 
 ## Decisions + why
 
@@ -108,10 +110,8 @@ Phases 1-3 and their Phase 9 review are done. Stopped here; next is Phase 4.
 
 ## Exact next step
 
-Phase 4 (patient visit screens): read `docs/SPEC.md` §5. Build screens in
-`src/patient/` on `LaneSession` from `src/lane`. When `update.panel` is set,
-show only the panel (large "Get [caretaker]" + `tel:` link) until the
-caretaker resumes. Start-up order for Phase 5 is in `src/data/index.ts`:
+Try one real AI visit with a key. Then Phase 4 e2e (`e2e/`, both iPad sizes,
+mock the API route). Phase 5 start-up order is in `src/data/index.ts`:
 `openKeepsakeStore()` (warn if `persistent` is false) → `runLegacyMigration`
 → unlock or `claimLegacyPin` → offer `exportEncrypted` (has photos) and the
 `legacyBackup` file → `finishLegacyMigration` (removes the old unencrypted

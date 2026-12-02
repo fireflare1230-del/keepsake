@@ -22,6 +22,7 @@ import {
   SCHEMA_VERSION,
   type Mood,
   type RecordKind,
+  type RecordOf as RecordOutput,
 } from '../schemas'
 import type { SaveItem } from '../store'
 
@@ -380,6 +381,18 @@ function migrateProfile(
     },
     targets,
   }
+}
+
+/**
+ * A live bridge for screens that still read the old storage: one old profile
+ * in the new `PatientProfile` shape, using exactly the migration's mapping.
+ * Nothing is saved. Returns null when the old record cannot be read.
+ */
+export function legacyProfileForLane(raw: unknown, now: string): RecordOutput<'profile'> | null {
+  const migrated = migrateProfile(raw, now)
+  if (!migrated) return null
+  const parsed = RECORD_SCHEMAS.profile.safeParse(migrated.profile)
+  return parsed.success ? parsed.data : null
 }
 
 const VISIT_KEYS = [

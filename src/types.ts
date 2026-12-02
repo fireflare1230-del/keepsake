@@ -149,6 +149,9 @@ export interface Settings {
   readAloudEnabled: boolean
   /** Preferred speech-synthesis voice; unset means "auto-pick the best". */
   voiceURI?: string
+  /** Shown on the "get help" panel during a visit, with a call button. */
+  caretakerName?: string
+  caretakerPhone?: string
 }
 
 /** Per-profile streak + theme rotation state. */

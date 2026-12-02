@@ -32,6 +32,8 @@ import {
   uid,
 } from '../lib/storage'
 import type { Message, Profile, ProfileProgress, Visit } from '../types'
+import { legacyProfileForLane } from '../data'
+import LaneVisit from '../patient/LaneVisit'
 
 /**
  * The patient daily check-in (FR-13..20), one calm step at a time:
@@ -50,8 +52,15 @@ export default function CheckIn() {
   const preview = params.get('preview') === '1'
   const profile = getActiveProfile()
   if (!profile) return <Navigate to="/welcome" replace />
+  const key = profile.id + (preview ? ':p' : '')
+  // With an AI key, visits run on the safety-checked Lane engine (Phase 4).
+  // Without one, the hand-written scripted visit below still works offline.
+  const laneProfile = loadSettings().apiKey?.trim()
+    ? legacyProfileForLane(profile, new Date().toISOString())
+    : null
+  if (laneProfile) return <LaneVisit key={key} profile={laneProfile} preview={preview} />
   // Key by profile so switching profiles never leaks visit state.
-  return <VisitFlow key={profile.id + (preview ? ':p' : '')} profile={profile} preview={preview} />
+  return <VisitFlow key={key} profile={profile} preview={preview} />
 }
 
 /* ========================================================================== */

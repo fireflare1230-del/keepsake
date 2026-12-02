@@ -33,6 +33,7 @@ export {
   type LegacyMigrationRecord,
 } from './migrations/legacyRunner'
 export { hasLegacySource } from './migrations/legacySource'
+export { legacyProfileForLane } from './migrations/legacy'
 export type { MigrationReport } from './migrations/legacy'
 export type { StorageAdapter } from './storage/adapter'
 export { MemoryStorageAdapter } from './storage/memoryAdapter'

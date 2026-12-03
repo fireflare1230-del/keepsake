@@ -2,7 +2,8 @@
 
 ## Summary for Aven (read this first)
 
-**Where things stand (Dec 1, 2026).** Phases 1-3 + their review are done and
+**Dec 2:** AI-visit e2e tests, a live-site CSP fix (`src/zodSetup.ts`), plainer
+landing copy. **Dec 1:** Phases 1-3 + their review are done and
 pushed to GitHub. Phase 4 is partly done: with an AI key, `/visit` now runs on
 the new Lane engine (`src/patient/LaneVisit.tsx`); without a key, the old
 scripted visit still runs, so the no-signup demo keeps working. Phase 8's
@@ -26,14 +27,14 @@ and tap "Get [your name]" once. The dev cost panel (bottom left, dev mode
 only) should show "cache read" tokens from the second turn.
 
 **Decisions for you to review** are numbered below. **What's left:** rest of
-Phase 4 (photo moments + practice question on the new screen, Playwright e2e
-at both iPad sizes), Phase 5 caretaker area on the encrypted store, Phase 6
+Phase 4 (photo moments + practice question on the new screen; practice needs
+a caretaker cue-question editor, so it moves to Phase 5), Phase 5 caretaker area on the encrypted store, Phase 6
 offline/PWA, Phase 7 CI deploy, rest of Phase 8 (BUSINESS.md). `docs/SPEC.md` §5-7.
 
 ## Current phase
 
-Phase 4 in progress: AI visit screen built and tested (8 RTL tests); not yet
-e2e-tested and never run against the real API (no key on this machine).
+Phase 4 in progress: AI visit screen built and tested (8 RTL tests + 3 e2e
+tests on both iPad sizes, AI faked); never run against the real API.
 
 ## Done
 
@@ -62,7 +63,7 @@ e2e-tested and never run against the real API (no key on this machine).
 - Phase 4 (part): `src/patient/LaneVisit.tsx` (+ test), `bridge.ts`,
   `legacyProfileForLane` in `data/migrations/legacy.ts`, route switch in
   `routes/CheckIn.tsx`, caretaker name/phone in Settings.
-- Tests: 862 unit tests, 6 e2e (2 iPad sizes + built-site CSP).
+- Tests: 862 unit tests, 12 e2e (2 iPad sizes + built-site CSP).
 
 ## Decisions + why
 
@@ -110,8 +111,8 @@ e2e-tested and never run against the real API (no key on this machine).
 
 ## Exact next step
 
-Try one real AI visit with a key. Then Phase 4 e2e (`e2e/`, both iPad sizes,
-mock the API route). Phase 5 start-up order is in `src/data/index.ts`:
+Try one real AI visit with a key. Then photo moments on the new screen.
+Phase 5 start-up order is in `src/data/index.ts`:
 `openKeepsakeStore()` (warn if `persistent` is false) → `runLegacyMigration`
 → unlock or `claimLegacyPin` → offer `exportEncrypted` (has photos) and the
 `legacyBackup` file → `finishLegacyMigration` (removes the old unencrypted

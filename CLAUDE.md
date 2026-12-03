@@ -58,8 +58,9 @@ in the main session.
   clinically proven, treats / slows / prevents Alzheimer's, improves memory,
   or diagnoses anything.
 - Allowed: "a companion for sharing memories together", "designed using
-  published caregiving and reminiscence research", "a general wellness and
-  family connection tool, not a medical device".
+  published caregiving and reminiscence research", "built around the advice
+  dementia care guides give families" (plainer, for the public site), "a
+  general wellness and family connection tool, not a medical device".
 - Lane is always openly an AI: never human, never a family member, never
   someone who has died, never an imitation of a real voice.
 - Public repo: sample data is the fictional "Walt, 84, retired truck driver".

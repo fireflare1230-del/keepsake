@@ -51,7 +51,10 @@ export default function Landing() {
           the live demo taped in like a treasured print. */}
       <section className="relative mx-auto max-w-6xl px-6 pb-16 pt-6 md:pt-10">
         <div className="relative rounded-xl border border-cream-deep bg-[#F7F0E4] px-8 py-12 shadow-lift md:px-12 md:py-14">
-          <div aria-hidden="true" className="stitched pointer-events-none absolute inset-3 rounded-lg" />
+          <div
+            aria-hidden="true"
+            className="stitched pointer-events-none absolute inset-3 rounded-lg"
+          />
           <div className="relative grid items-center gap-12 md:grid-cols-[1.05fr_1fr]">
             <div>
               <p className="eyebrow">A companion for memory care</p>
@@ -65,10 +68,10 @@ export default function Landing() {
                 className="mt-6 max-w-xl text-xl leading-relaxed text-ink-muted opacity-0"
                 style={{ animation: 'stepEnter 0.7s ease-out 1.1s forwards' }}
               >
-                You set it up once. They get a short daily visit with Lane, a
-                gentle companion who <span className="accent-word">shares</span>{' '}
-                memories instead of testing them. Built to be done side by side,
-                and designed using published caregiving and reminiscence research.
+                You set it up once. They get a short daily visit with Lane, a gentle companion who{' '}
+                <span className="accent-word">shares</span> memories instead of testing them. Built
+                to be done side by side, and built around the advice dementia care guides give
+                families.
               </p>
               <div
                 className="mt-8 flex flex-wrap items-center gap-4 opacity-0"
@@ -118,10 +121,9 @@ export default function Landing() {
             <LogoMark size={44} />
             <h2 className="mt-5 text-3xl">Built by a grandson, for his grandfather.</h2>
             <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-ink-muted">
-              &ldquo;Do you remember me?&rdquo; hurt my grandfather every time.
-              But when someone simply <em>shared</em> a memory, he lit up.
-              Keepsake turns that lesson into a gentle daily ritual, designed
-              using published caregiving and reminiscence research.
+              &ldquo;Do you remember me?&rdquo; hurt my grandfather every time. But when someone
+              simply <em>shared</em> a memory, he lit up. Keepsake turns that lesson into a gentle
+              daily visit: talk about their life, never quiz them, never correct them.
             </p>
           </Reveal>
         </div>
@@ -139,7 +141,9 @@ export default function Landing() {
           <Reveal delay={0}>
             <div className="flex h-full flex-col">
               <div className="flex items-baseline gap-4 border-t border-[#cbbb9c] pt-4">
-                <span aria-hidden="true" className="numeral">1</span>
+                <span aria-hidden="true" className="numeral">
+                  1
+                </span>
                 <h3 className="text-2xl">Tell Keepsake their story</h3>
               </div>
               <p className="mt-3 text-ink-muted">
@@ -160,12 +164,13 @@ export default function Landing() {
           <Reveal delay={0.12}>
             <div className="flex h-full flex-col">
               <div className="flex items-baseline gap-4 border-t border-[#cbbb9c] pt-4">
-                <span aria-hidden="true" className="numeral">2</span>
+                <span aria-hidden="true" className="numeral">
+                  2
+                </span>
                 <h3 className="text-2xl">Sit down together</h3>
               </div>
               <p className="mt-3 text-ink-muted">
-                Open it beside them and let Lane lead. Big buttons, nothing to
-                get wrong.
+                Open it beside them and let Lane lead. Big buttons, nothing to get wrong.
               </p>
               <figure aria-hidden="true" className="polaroid relative mt-6 rotate-[1.4deg]">
                 <span className="tape left-1/2 top-[-13px] -translate-x-1/2 rotate-[-3deg]" />
@@ -176,7 +181,9 @@ export default function Landing() {
                   <div className="mt-2.5 flex gap-2 text-2xl">
                     <span>😐</span>
                     <span>🙂</span>
-                    <span className="rounded border-2 border-[#946033] bg-[#F5ECD9] px-1.5">😄</span>
+                    <span className="rounded border-2 border-[#946033] bg-[#F5ECD9] px-1.5">
+                      😄
+                    </span>
                   </div>
                 </div>
                 <figcaption className="hand mt-2.5 text-center text-lg text-[#4C3B2C]">
@@ -189,7 +196,9 @@ export default function Landing() {
           <Reveal delay={0.24}>
             <div className="flex h-full flex-col">
               <div className="flex items-baseline gap-4 border-t border-[#cbbb9c] pt-4">
-                <span aria-hidden="true" className="numeral">3</span>
+                <span aria-hidden="true" className="numeral">
+                  3
+                </span>
                 <h3 className="text-2xl">Watch Keepsake learn</h3>
               </div>
               <p className="mt-3 text-ink-muted">
@@ -214,13 +223,36 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* -------------------------- how it is different ------------------------ */}
+      <section className="border-t border-cream-deep bg-[#FFFDF9]/70 py-12">
+        <div className="mx-auto max-w-5xl px-6">
+          <Reveal>
+            <h2 className="text-center text-3xl">Not another memory game.</h2>
+          </Reveal>
+          <div className="mt-8 grid gap-8 md:grid-cols-3">
+            <Different
+              them="Memory games ask questions that have a right answer."
+              us="Keepsake never quizzes and never corrects. That rule is checked in the code, on every reply."
+            />
+            <Different
+              them="Caregiver apps are only for you."
+              us="Keepsake is something you do together, a few calm minutes a day."
+            />
+            <Different
+              them="Many AI companions keep a family's stories on a company's computers."
+              us="Keepsake keeps their story on your own phone or tablet, and learns nothing without your OK."
+            />
+          </div>
+        </div>
+      </section>
+
       {/* ------------------------------ final CTA ---------------------------- */}
       <section className="mx-auto max-w-5xl px-6 pb-16 text-center">
         <Reveal>
           <h2 className="text-3xl">Start their first visit today.</h2>
           <p className="mx-auto mt-3 max-w-xl text-lg text-ink-muted">
-            Setup takes two minutes, and it is free. Keepsake celebrates
-            showing up, and never scores their memory.
+            Setup takes two minutes, and it is free. Keepsake celebrates showing up, and never
+            scores their memory.
           </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
             <Button size="lg" onClick={start}>
@@ -238,9 +270,9 @@ export default function Landing() {
         <div className="mx-auto max-w-5xl px-6 text-center">
           <LogoLockup size={28} />
           <p className="mx-auto mt-4 max-w-2xl text-base text-ink-muted">
-            Keepsake is a wellness companion, not a medical device. It does not
-            provide medical advice, diagnosis, or treatment. Always consult
-            healthcare providers for medical concerns.
+            Keepsake is a wellness companion, not a medical device. It does not provide medical
+            advice, diagnosis, or treatment. Always consult healthcare providers for medical
+            concerns.
           </p>
           <p className="mt-4 text-base text-ink-faint">
             Reconnect. Remember. ·{' '}
@@ -264,16 +296,21 @@ function Words({ text, startIndex }: { text: string; startIndex: number }) {
   return (
     <>
       {text.split(' ').map((word, i) => (
-        <span
-          key={i}
-          className="word"
-          style={{ '--i': startIndex + i } as React.CSSProperties}
-        >
+        <span key={i} className="word" style={{ '--i': startIndex + i } as React.CSSProperties}>
           {word}
           {i < text.split(' ').length - 1 ? ' ' : ''}
         </span>
       ))}
     </>
+  )
+}
+
+function Different({ them, us }: { them: string; us: string }) {
+  return (
+    <Reveal>
+      <p className="text-lg text-ink-muted">{them}</p>
+      <p className="mt-3 border-l-4 border-moss pl-4 text-xl leading-relaxed text-ink">{us}</p>
+    </Reveal>
   )
 }
 
@@ -318,8 +355,7 @@ type DemoPhase = 'typing' | 'chips' | 'picked' | 'replied'
  */
 function LiveDemo() {
   const reduced =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const [turnIndex, setTurnIndex] = useState(0)
   const [phase, setPhase] = useState<DemoPhase>('typing')
@@ -390,8 +426,7 @@ function LiveDemo() {
         <div className="mt-5 flex min-h-[88px] flex-wrap content-start justify-end gap-2.5">
           {showChips &&
             turn.chips.map((chip, i) => {
-              const isPicked =
-                (phase === 'picked' || phase === 'replied') && i === turn.pick
+              const isPicked = (phase === 'picked' || phase === 'replied') && i === turn.pick
               return (
                 <span
                   key={`${turnIndex}-${chip}`}
@@ -445,4 +480,3 @@ function LiveDemo() {
 }
 
 /* ------------------------------ tiny pieces ------------------------------ */
-

@@ -14,7 +14,7 @@ import {
   type PhotoMeta,
 } from '../../lib/photos'
 import { getActiveProfile, saveProfile, uid } from '../../lib/storage'
-import type { Favorites, MusicLink, Person } from '../../types'
+import type { Favorites, MusicLink, Person, Profile } from '../../types'
 
 /**
  * The profile editor (FR-23): everything Lane knows about the person.
@@ -25,9 +25,31 @@ import type { Favorites, MusicLink, Person } from '../../types'
 export default function ProfileEditor() {
   const original = getActiveProfile()
 
-  // Local working copy; explicit Save writes it back.
+  // Local working copy. Changes save on their own a moment after typing
+  // stops, and again when leaving the page, so nothing is ever lost.
   const [profile, setProfile] = useState(original)
   const [savedFlash, setSavedFlash] = useState(false)
+  const dirty = useRef(false)
+  const latest = useRef(profile)
+  latest.current = profile
+
+  useEffect(() => {
+    if (!dirty.current) return
+    const timer = setTimeout(() => {
+      if (latest.current) persistProfile(latest.current)
+      dirty.current = false
+      setSavedFlash(true)
+    }, 700)
+    return () => clearTimeout(timer)
+  }, [profile])
+
+  // Leaving mid-edit (a link, the header, the back button) still saves.
+  useEffect(
+    () => () => {
+      if (dirty.current && latest.current) persistProfile(latest.current)
+    },
+    []
+  )
 
   // Music entry form
   const [songTitle, setSongTitle] = useState('')
@@ -38,13 +60,15 @@ export default function ProfileEditor() {
   if (!profile) return null
 
   function update(changes: Partial<NonNullable<typeof profile>>) {
+    dirty.current = true
     setProfile((p) => (p ? { ...p, ...changes } : p))
     setSavedFlash(false)
   }
 
   function save() {
     if (!profile) return
-    saveProfile(profile)
+    persistProfile(profile)
+    dirty.current = false
     setSavedFlash(true)
   }
 
@@ -228,7 +252,8 @@ export default function ProfileEditor() {
           </h2>
           <p className="mt-2 text-base text-ink-faint">
             Songs from their teens and twenties reach the deepest. Paste
-            YouTube links, each visit includes one music moment.
+            YouTube links. Songs take turns with photos and favorites as the
+            special moment at the end of a visit.
           </p>
 
           <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1.4fr_auto]">
@@ -395,7 +420,7 @@ export default function ProfileEditor() {
       <div className="sticky bottom-4 mt-8 flex items-center justify-end gap-4">
         {savedFlash && (
           <span role="status" className="rounded-full bg-moss-wash px-4 py-2 font-semibold text-moss-deep shadow-card">
-            Saved ✓
+            Saved automatically ✓
           </span>
         )}
         <Button size="lg" onClick={save}>
@@ -404,6 +429,11 @@ export default function ProfileEditor() {
       </div>
     </div>
   )
+}
+
+/** Save, leaving out family rows that were added but never given a name. */
+function persistProfile(profile: Profile): void {
+  saveProfile({ ...profile, family: profile.family.filter((person) => person.name.trim()) })
 }
 
 /* ------------------------------ family photos ----------------------------- */
@@ -470,9 +500,9 @@ function PhotoSection({ profileId }: { profileId: string }) {
         Family photos
       </h2>
       <p className="mt-2 text-base text-ink-faint">
-        A wedding day, the old house, a favorite trip. One photo joins the
-        rotation as a special moment of a visit, with a warm caption Lane
-        reads aloud. Photos stay on this device only.
+        A wedding day, the old house, a favorite trip. Photos take turns
+        with songs and favorites as the special moment at the end of a
+        visit, with a warm line from Lane. Photos stay on this device only.
       </p>
 
       <div className="mt-5">

@@ -87,9 +87,11 @@ export default function DashboardInsights({
                   ))}
                 </ul>
               )}
-              <p className="mt-3 rounded-lg bg-sage-wash px-4 py-2.5 text-base text-sage-deep">
-                💛 {latest.summary.encouragement}
-              </p>
+              {latest.summary.encouragement && (
+                <p className="mt-3 rounded-lg bg-sage-wash px-4 py-2.5 text-base text-sage-deep">
+                  💛 {latest.summary.encouragement}
+                </p>
+              )}
             </>
           ) : (
             <p className="mt-3 text-ink-muted">

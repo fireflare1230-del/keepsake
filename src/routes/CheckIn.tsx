@@ -33,7 +33,8 @@ import {
 } from '../lib/storage'
 import type { Message, Profile, ProfileProgress, Visit } from '../types'
 import { legacyProfileForLane } from '../data'
-import LaneVisit from '../patient/LaneVisit'
+import LaneVisit, { HelpPanel } from '../patient/LaneVisit'
+import { caretakerPanel, screenText } from '../lane'
 
 /**
  * The patient daily check-in (FR-13..20), one calm step at a time:
@@ -47,6 +48,8 @@ import LaneVisit from '../patient/LaneVisit'
 
 type StepName = 'hello' | 'mood' | 'talk' | 'moment' | 'family' | 'done'
 
+const MOOD_WORDS = ['not so good', 'a little low', 'okay', 'good', 'wonderful']
+
 export default function CheckIn() {
   const [params] = useSearchParams()
   const preview = params.get('preview') === '1'
@@ -58,7 +61,8 @@ export default function CheckIn() {
   const laneProfile = loadSettings().apiKey?.trim()
     ? legacyProfileForLane(profile, new Date().toISOString())
     : null
-  if (laneProfile) return <LaneVisit key={key} profile={laneProfile} preview={preview} />
+  if (laneProfile)
+    return <LaneVisit key={key} profile={laneProfile} preview={preview} legacy={profile} />
   // Key by profile so switching profiles never leaks visit state.
   return <VisitFlow key={key} profile={profile} preview={preview} />
 }
@@ -185,6 +189,13 @@ function VisitFlow({ profile, preview }: { profile: Profile; preview: boolean })
   const startRef = useRef(Date.now())
   const completedRef = useRef(false)
 
+  // "Get [caretaker]" (always on screen) and the word check on typed
+  // answers. Same calm panel as the AI visit, so both visits keep the
+  // promise the Settings page makes.
+  const caretaker = settings.caretakerName?.trim()
+  const [help, setHelp] = useState<'asked' | 'noticed' | null>(null)
+  const distressNotes = useRef<string[]>([])
+
   // The talk step shows only the current exchange; this is Lane's
   // most recent conversational message.
   const currentLaneText = [...visit.transcript]
@@ -264,11 +275,19 @@ function VisitFlow({ profile, preview }: { profile: Profile; preview: boolean })
     if (!trimmed || thinking) return
     stopSpeaking()
     patientSays(trimmed)
+    setSuggestions([])
+    setInput('')
+    const safety = screenText(trimmed)
+    if (safety.level !== 'none') {
+      distressNotes.current.push(
+        `${profile.preferredName} said “${trimmed}”. Keepsake paused the visit and showed the “get ${caretaker || 'help'}” screen.`
+      )
+      setHelp('noticed')
+      return
+    }
     // After the wrap-up there is no further Lane reply, so the tapped
     // chip is recorded but the screen stays on Lane's goodbye.
     if (!talkDone) setPendingAnswer(trimmed)
-    setSuggestions([])
-    setInput('')
     if (!talkDone) {
       requestLaneTurn(
         laneTurnCount,
@@ -337,7 +356,10 @@ function VisitFlow({ profile, preview }: { profile: Profile; preview: boolean })
       // The caretaker summary is generated in the background (§8.4),
       // the celebration never waits on it.
       buildVisitSummary(finished, profile).then((summary) => {
-        saveVisit({ ...finished, summary })
+        saveVisit({
+          ...finished,
+          summary: { ...summary, flags: [...distressNotes.current, ...summary.flags] },
+        })
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -389,7 +411,30 @@ function VisitFlow({ profile, preview }: { profile: Profile; preview: boolean })
       preview={preview}
       progress={{ current: stepIndex, total: steps.length }}
       onExit={exitQuietly}
+      helpLabel={step === 'done' || help ? undefined : caretaker ? `Get ${caretaker}` : 'I need help'}
+      onHelp={() => {
+        stopSpeaking()
+        setHelp('asked')
+      }}
     >
+      {help ? (
+        <HelpPanel
+          panel={caretakerPanel({ name: caretaker, phone: settings.caretakerPhone })}
+          fromLane={help === 'noticed'}
+          caretaker={caretaker}
+          onBack={() => setHelp(null)}
+          onResume={() => {
+            setHelp(null)
+            if (step === 'talk' && !talkDone) requestLaneTurn(laneTurnCount, visit.transcript)
+          }}
+          onEnd={() => {
+            setHelp(null)
+            stopSpeaking()
+            setStepIndex(steps.length - 1)
+          }}
+        />
+      ) : (
+      <>
       {/* ------------------------------- hello ------------------------------- */}
       {step === 'hello' && (
         <div className="step-enter mt-14 text-center">
@@ -440,6 +485,7 @@ function VisitFlow({ profile, preview }: { profile: Profile; preview: boolean })
                         ? `Thank you for telling me. We'll take today nice and easy, together.`
                         : `That's wonderful to hear. Days like this are a gift.`
                   setVisit((v) => ({ ...v, mood }))
+                  patientSays(`I feel ${MOOD_WORDS[mood - 1]}`)
                   laneSays(ack)
                   setMoodAck(ack)
                 }}
@@ -765,6 +811,8 @@ function VisitFlow({ profile, preview }: { profile: Profile; preview: boolean })
           </div>
         </div>
       )}
+      </>
+      )}
     </Shell>
   )
 }
@@ -815,11 +863,16 @@ function Shell({
   preview,
   progress,
   onExit,
+  helpLabel,
+  onHelp,
 }: {
   children: React.ReactNode
   preview: boolean
   progress: { current: number; total: number } | null
   onExit: () => void
+  /** Shown as a big, always-visible button while a visit is under way. */
+  helpLabel?: string
+  onHelp?: () => void
 }) {
   return (
     /* The visit opts into Atkinson Hyperlegible: on the one screen a
@@ -844,7 +897,19 @@ function Shell({
           {preview ? 'Exit preview' : 'Save & rest'}
         </button>
       </header>
-      <main className="mx-auto max-w-visit px-6 pb-16">{children}</main>
+      <main className="mx-auto max-w-visit px-6 pb-16">
+        {children}
+        {helpLabel && onHelp && (
+          <div className="mt-12 border-t-2 border-dashed border-[#C9B493] pt-6 text-center">
+            <button
+              onClick={onHelp}
+              className="min-h-[64px] w-full max-w-sm rounded-xl border-2 border-[#C9B493] bg-[#FFFDF6] px-6 text-2xl font-semibold text-[#4A3826] shadow-[3px_4px_0_#3D2F24]"
+            >
+              {helpLabel}
+            </button>
+          </div>
+        )}
+      </main>
     </div>
   )
 }

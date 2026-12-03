@@ -233,9 +233,15 @@ function VisitCard({
                 </>
               )}
 
-              <p className="mt-4 rounded-lg bg-brand-wash/60 px-4 py-3 text-base text-brand-deeper">
-                💛 {visit.summary.encouragement}
-              </p>
+              {visit.summary.encouragement && (
+
+                <p className="mt-4 rounded-lg bg-brand-wash/60 px-4 py-3 text-base text-brand-deeper">
+
+                  💛 {visit.summary.encouragement}
+
+                </p>
+
+              )}
             </div>
           )}
 

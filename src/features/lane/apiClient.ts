@@ -41,7 +41,7 @@ function describeStatus(status: number): LaneError {
     return {
       kind: 'auth',
       message:
-        "That API key didn't work, let's check it. Open Settings → Test connection after pasting it again.",
+        "That API key didn't work. Paste it again, press Save key, then Test connection.",
     }
   }
   if (status === 429) {

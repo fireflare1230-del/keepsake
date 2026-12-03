@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LogoMark } from '../components/Logo'
+import MusicEmbed from '../components/MusicEmbed'
+import { pickMoment } from '../features/checkin/moments'
+import { listPhotos, type PhotoMeta } from '../lib/photos'
+import type { Profile as LegacyProfile } from '../types'
 import { STOP_REPLY, createAiProvider, type LaneTurn } from '../ai'
 import { DEFAULT_LANE_MODEL, DEFAULT_SUMMARY_MODEL, type Mood, type PatientProfile } from '../data'
 import {
@@ -11,7 +15,14 @@ import {
   type SessionUpdate,
 } from '../lane'
 import { canListen, canSpeak, createListener, speak, stopSpeaking } from '../lib/speech'
-import { clearDraft, loadSettings, recordCompletedVisit, saveVisit, uid } from '../lib/storage'
+import {
+  clearDraft,
+  loadSettings,
+  loadVisits,
+  recordCompletedVisit,
+  saveVisit,
+  uid,
+} from '../lib/storage'
 import { toOldSummary, toOldVisit } from './bridge'
 
 /**
@@ -50,16 +61,22 @@ const secondaryButton = `${bigButton} border-2 border-[#C9B493] bg-[#FFFDF6] tex
 export default function LaneVisit({
   profile,
   preview,
+  legacy,
 }: {
   profile: PatientProfile
   preview: boolean
+  /**
+   * The caretaker's saved profile. Its songs, photos, favorites and gentle
+   * facts close the visit, the same rotation the built-in visit uses.
+   */
+  legacy?: LegacyProfile
 }) {
   const navigate = useNavigate()
   const [settings] = useState(() => loadSettings())
   const [provider] = useState(() =>
     createAiProvider({
       apiKey: settings.apiKey,
-      laneModel: DEFAULT_LANE_MODEL,
+      laneModel: settings.model || DEFAULT_LANE_MODEL,
       summaryModel: DEFAULT_SUMMARY_MODEL,
     })
   )
@@ -86,6 +103,41 @@ export default function LaneVisit({
   const [listening, setListening] = useState(false)
   const nextId = useRef(0)
   const saved = useRef(false)
+  /** After a distress pause, the visit closes quietly, with no extras. */
+  const distressed = useRef(false)
+
+  // The closing moment: a song, a photo or a favorite, plus one gentle fact.
+  const completedCount = useMemo(
+    () =>
+      legacy ? loadVisits(legacy.id).filter((v) => v.completed && !v.preview).length : 0,
+    [legacy]
+  )
+  const [photos, setPhotos] = useState<PhotoMeta[]>([])
+  const photoUrls = useRef(new Map<string, string>())
+  useEffect(() => {
+    if (!legacy) return
+    let cancelled = false
+    const urls = photoUrls.current
+    listPhotos(legacy.id)
+      .then((stored) => {
+        if (cancelled) return
+        for (const photo of stored) urls.set(photo.id, URL.createObjectURL(photo.blob))
+        setPhotos(stored.map(({ blob: _blob, ...meta }) => meta))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      urls.forEach((url) => URL.revokeObjectURL(url))
+      urls.clear()
+    }
+  }, [legacy])
+  const moment = useMemo(
+    () => (legacy ? pickMoment(legacy, completedCount, photos) : null),
+    [legacy, completedCount, photos]
+  )
+  const fact = legacy?.factsToReinforce.length
+    ? legacy.factsToReinforce[completedCount % legacy.factsToReinforce.length]
+    : undefined
 
   const readAloud = settings.readAloudEnabled && canSpeak()
   const say = (text: string) => {
@@ -106,6 +158,7 @@ export default function LaneVisit({
     }
     setPhase(update.phase)
     setPanel(update.panel)
+    if (update.panel) distressed.current = true
     if (update.ended) finish()
   }
 
@@ -115,13 +168,34 @@ export default function LaneVisit({
     if (saved.current || preview) return
     saved.current = true
     const result = session.result()
-    const visit = toOldVisit(result)
+    const base = toOldVisit(result)
+    const closing = distressed.current ? [] : closingLines()
+    const visit = {
+      ...base,
+      transcript: [
+        ...base.transcript,
+        ...closing.map((text) => ({ role: 'lane' as const, text, ts: new Date().toISOString() })),
+      ],
+      factReinforced: !distressed.current && fact ? fact : undefined,
+    }
     saveVisit(visit)
     if (visit.completed) recordCompletedVisit(visit.profileId)
     clearDraft(visit.profileId)
+    // If the AI could not be reached, say so plainly, once, for the caretaker.
+    const problems = [...new Set(result.problems.map((p) => p.message))]
     void summarizeVisit(provider, { result, profile }).then((outcome) => {
-      saveVisit({ ...visit, summary: toOldSummary(outcome.summary) })
+      const summary = toOldSummary(outcome.summary)
+      saveVisit({ ...visit, summary: { ...summary, flags: [...problems, ...summary.flags] } })
     })
+  }
+
+  /** What the closing screen shows, as Lane's words for the visit log. */
+  function closingLines(): string[] {
+    const lines: string[] = []
+    if (fact) lines.push(`One more lovely thing, ${profile.preferredName}: ${withPeriod(fact)}`)
+    if (moment?.kind === 'music') lines.push(`A song for you: ${moment.song.title}. 🎵`)
+    if (moment && moment.kind !== 'music') lines.push(moment.share)
+    return lines
   }
 
   useEffect(() => {
@@ -158,7 +232,7 @@ export default function LaneVisit({
   async function leave() {
     stopSpeaking()
     if (!ended) apply(await session.end())
-    navigate('/')
+    navigate(preview ? '/care' : '/')
   }
 
   function listen() {
@@ -215,9 +289,17 @@ export default function LaneVisit({
             <p className="mx-auto mt-5 max-w-md text-2xl leading-relaxed text-ink-muted">
               I really enjoyed our visit, {profile.preferredName}.
             </p>
+            {!distressed.current && (
+              <ClosingMoment
+                fact={fact}
+                moment={moment}
+                photoUrl={moment?.kind === 'photo' ? photoUrls.current.get(moment.photo.id) : undefined}
+                name={profile.preferredName}
+              />
+            )}
             <div className="mx-auto mt-12 max-w-sm">
-              <button className={primaryButton} onClick={() => navigate('/')}>
-                All done
+              <button className={primaryButton} onClick={() => navigate(preview ? '/care' : '/')}>
+                {preview ? 'Back to the caretaker area' : 'All done'}
               </button>
             </div>
           </section>
@@ -347,7 +429,57 @@ export default function LaneVisit({
   )
 }
 
-function HelpPanel({
+function withPeriod(text: string): string {
+  const trimmed = text.trim()
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`
+}
+
+/** One warm thing to end on: a gentle fact, then a song, photo or favorite. */
+function ClosingMoment({
+  fact,
+  moment,
+  photoUrl,
+  name,
+}: {
+  fact?: string
+  moment: ReturnType<typeof pickMoment>
+  photoUrl?: string
+  name: string
+}) {
+  if (!fact && !moment) return null
+  return (
+    <div className="mx-auto mt-10 flex max-w-xl flex-col gap-6 text-left">
+      {fact && (
+        <p className="rounded-2xl bg-[#FFFDF6] px-6 py-4 text-2xl leading-relaxed shadow-card">
+          One more lovely thing, {name}: {withPeriod(fact)}
+        </p>
+      )}
+      {moment?.kind === 'music' && (
+        <MusicEmbed videoId={moment.song.videoId} title={moment.song.title} />
+      )}
+      {moment?.kind === 'photo' && (
+        <figure className="polaroid mx-auto w-fit rotate-[-1.6deg]">
+          {photoUrl && (
+            <img
+              src={photoUrl}
+              alt={moment.photo.caption || 'A family photo'}
+              className="mx-auto max-h-[36vh] w-auto"
+            />
+          )}
+          <figcaption className="mt-3 max-w-md text-center text-xl">{moment.share}</figcaption>
+        </figure>
+      )}
+      {moment?.kind === 'favorite' && (
+        <p className="rounded-2xl bg-[#FFFDF6] px-6 py-4 text-2xl leading-relaxed shadow-card">
+          {moment.share}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The calm "get the caretaker" screen. Shared with the built-in visit. */
+export function HelpPanel({
   panel,
   fromLane,
   caretaker,

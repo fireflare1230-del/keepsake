@@ -77,7 +77,7 @@ export function scriptedTurn(request: LaneTurnRequest): LaneTurn {
   // Wrap-up: restate the gentle fact as a warm statement, never a quiz.
   if (fact) {
     return {
-      message: `${ack ? ack + ' ' : ''}One more lovely thing, ${profile.preferredName}: ${fact}`,
+      message: `${ack ? ack + ' ' : ''}One more lovely thing, ${profile.preferredName}: ${withPeriod(fact)}`,
       suggestions: ["That's right", "That's nice to hear"],
       done: true,
       factShared: true,
@@ -92,6 +92,12 @@ export function scriptedTurn(request: LaneTurnRequest): LaneTurn {
   }
 }
 
+/** "June visits every Sunday" reads as a sentence on screen. */
+function withPeriod(text: string): string {
+  const trimmed = text.trim()
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`
+}
+
 /* ------------------------- scripted visit summary ------------------------ */
 
 const MOOD_WORDS = ['not so good', 'a little low', 'okay', 'good', 'wonderful']
@@ -103,7 +109,8 @@ const MOOD_WORDS = ['not so good', 'a little low', 'okay', 'good', 'wonderful']
 export function scriptedSummary(visit: Visit, profile: Profile): VisitSummary {
   const patientReplies = visit.transcript.filter((m) => m.role === 'patient')
   const substantial = patientReplies.filter(
-    (m) => !/^(i'?m not sure|tell me more)$/i.test(m.text.trim())
+    // Greetings and the mood tap are part of every visit, not warm moments.
+    (m) => !/^(i'?m not sure|tell me more|hello!?|i feel [\w\s]+)$/i.test(m.text.trim())
   )
 
   let engagement = 3

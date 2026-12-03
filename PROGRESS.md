@@ -3,7 +3,8 @@
 ## Summary for Aven (read this first)
 
 **Dec 2:** AI-visit e2e tests, a live-site CSP fix (`src/zodSetup.ts`), plainer
-landing copy. **Dec 1:** Phases 1-3 + their review are done and
+landing copy, test-pass fixes (free-visit help + distress check, AI-visit
+closing moment, autosave, current models, PIN keyboard). **Dec 1:** Phases 1-3 + their review are done and
 pushed to GitHub. Phase 4 is partly done: with an AI key, `/visit` now runs on
 the new Lane engine (`src/patient/LaneVisit.tsx`); without a key, the old
 scripted visit still runs, so the no-signup demo keeps working. Phase 8's
@@ -63,7 +64,7 @@ tests on both iPad sizes, AI faked); never run against the real API.
 - Phase 4 (part): `src/patient/LaneVisit.tsx` (+ test), `bridge.ts`,
   `legacyProfileForLane` in `data/migrations/legacy.ts`, route switch in
   `routes/CheckIn.tsx`, caretaker name/phone in Settings.
-- Tests: 862 unit tests, 12 e2e (2 iPad sizes + built-site CSP).
+- Tests: 862 unit tests, 16 e2e (2 iPad sizes + built-site CSP).
 
 ## Decisions + why
 

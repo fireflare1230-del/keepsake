@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   NavLink,
   Navigate,
@@ -11,6 +11,7 @@ import { LogoLockup } from '../../components/Logo'
 import { isUnlocked, setUnlocked, verifyPin } from '../../lib/pin'
 import {
   ensureSchema,
+  PROFILES_CHANGED,
   loadProfiles,
   loadSettings,
   saveSettings,
@@ -86,7 +87,13 @@ export default function CaretakerArea() {
 
 function CaretakerHeader({ onLock }: { onLock: () => void }) {
   const navigate = useNavigate()
-  const profiles = useMemo(() => loadProfiles(), [])
+  // Re-read whenever a profile is added, renamed or deleted.
+  const [profiles, setProfiles] = useState(() => loadProfiles())
+  useEffect(() => {
+    const refresh = () => setProfiles(loadProfiles())
+    window.addEventListener(PROFILES_CHANGED, refresh)
+    return () => window.removeEventListener(PROFILES_CHANGED, refresh)
+  }, [])
   const active = getActiveProfile()
   const { pinHash } = loadSettings()
 
@@ -188,6 +195,20 @@ function PinScreen({ onUnlocked }: { onUnlocked: () => void }) {
     // Functional update so even the fastest tapping never drops a digit.
     setEntry((current) => (current + digit).slice(0, 6))
   }
+
+  // A laptop keyboard works too: digits, Backspace, and Enter to unlock.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (/^[0-9]$/.test(event.key)) press(event.key)
+      else if (event.key === 'Backspace') setEntry((e) => e.slice(0, -1))
+      else if (event.key === 'Enter' && entry.length >= 4) void submit(entry)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   function resetPin() {
     // Friendly reset (FR-21 / §16.6): removes the PIN, keeps every profile

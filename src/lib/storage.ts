@@ -25,7 +25,7 @@ import type {
   Visit,
   VisitDraft,
 } from '../types'
-import { DEFAULT_MODEL, emptyFavorites } from '../types'
+import { DEFAULT_MODEL, MODEL_OPTIONS, emptyFavorites } from '../types'
 import { isoDay, isDayBefore } from './dates'
 import { deleteProfilePhotos } from './photos'
 
@@ -110,6 +110,13 @@ function normalizeProfile(profile: Profile): Profile {
   }
 }
 
+/** Fired after the profile list changes, so open screens can refresh. */
+export const PROFILES_CHANGED = 'keepsake:profiles-changed'
+
+function announceProfilesChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PROFILES_CHANGED))
+}
+
 export function loadProfiles(): Profile[] {
   return read<Profile[]>(K.profiles, []).map(normalizeProfile)
 }
@@ -121,6 +128,7 @@ export function saveProfile(profile: Profile): void {
   if (index >= 0) profiles[index] = updated
   else profiles.push(updated)
   write(K.profiles, profiles)
+  announceProfilesChanged()
 }
 
 /** Deletes the profile and everything that belongs to it. */
@@ -140,6 +148,7 @@ export function deleteProfile(profileId: string): void {
     const remaining = loadProfiles()
     saveAppState({ activeProfileId: remaining[0]?.id })
   }
+  announceProfilesChanged()
 }
 
 export function getProfile(profileId: string): Profile | undefined {
@@ -170,10 +179,15 @@ export function setActiveProfile(profileId: string): void {
 /* ------------------------------ settings -------------------------------- */
 
 export function loadSettings(): Settings {
-  return read<Settings>(K.settings, {
+  const settings = read<Settings>(K.settings, {
     model: DEFAULT_MODEL,
     readAloudEnabled: true,
   })
+  // A model saved before the picker was updated falls back to the default.
+  if (!MODEL_OPTIONS.some((option) => option.id === settings.model)) {
+    return { ...settings, model: DEFAULT_MODEL }
+  }
+  return settings
 }
 
 export function saveSettings(settings: Settings): void {

@@ -480,9 +480,9 @@ export default function Settings() {
           </li>
         </ul>
         <p className="mt-3 text-base text-ink-faint">
-          Each device keeps its own data. Use the optional account above to
-          move profiles and visits between devices; photos stay on the device
-          that added them.
+          Each device keeps its own data. To move profiles and visits to
+          another device, download a backup below and restore it there;
+          photos stay on the device that added them.
         </p>
       </section>
 

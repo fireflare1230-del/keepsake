@@ -185,19 +185,19 @@ export interface ModelOption {
 
 export const MODEL_OPTIONS: ModelOption[] = [
   {
-    id: 'claude-haiku-4-5-20251001',
+    id: 'claude-haiku-5-5',
     label: 'Haiku, everyday visits (cheapest)',
-    note: 'Roughly $1 in / $5 out per million tokens. A visit costs well under a cent to a few cents.',
+    note: 'Roughly $0.10 in / $0.50 out per million tokens. A visit costs well under a cent.',
   },
   {
-    id: 'claude-sonnet-5',
+    id: 'claude-sonnet-5-5',
     label: 'Sonnet, warmer, more natural',
-    note: 'Roughly $2 in / $10 out per million tokens (intro pricing through Aug 31, 2026).',
+    note: 'Roughly $2 in / $10 out per million tokens. A visit costs a cent or two.',
   },
   {
-    id: 'claude-opus-4-8',
+    id: 'claude-opus-5-5',
     label: 'Opus, premium (rarely needed)',
-    note: 'Roughly $5 in / $25 out per million tokens.',
+    note: 'Roughly $4 in / $20 out per million tokens.',
   },
 ]
 

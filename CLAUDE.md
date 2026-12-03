@@ -53,8 +53,8 @@ in the main session.
 
 ## Honesty rules (hard requirements for all copy and docs)
 
-- Keepsake "helps, not heals". It has only been used by its builder with his
-  own grandfather. Never write that it serves patients, has users, is
+- Keepsake "helps, not heals". So far only its builder has tested it, with
+  made-up test profiles; no family or patient has used it yet. Never write that it serves patients, has users, is
   clinically proven, treats / slows / prevents Alzheimer's, improves memory,
   or diagnoses anything.
 - Allowed: "a companion for sharing memories together", "designed using

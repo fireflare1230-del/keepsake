@@ -18,8 +18,8 @@ their music) instead of testing what they remember. The caregiver sets up a
 profile once and sees a gentle summary after each visit.
 
 Keepsake is a general wellness and family connection tool, not a medical
-device. It helps; it does not heal. So far I have used it only with my own
-grandfather.
+device. It helps; it does not heal. So far only I have tested it, with
+made-up test profiles. No family or patient has used it yet.
 
 ## Why it is different (the constraint, not the novelty)
 

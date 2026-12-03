@@ -121,9 +121,10 @@ export default function Landing() {
             <LogoMark size={44} />
             <h2 className="mt-5 text-3xl">Built by a grandson, for his grandfather.</h2>
             <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-ink-muted">
-              &ldquo;Do you remember me?&rdquo; hurt my grandfather every time. But when someone
-              simply <em>shared</em> a memory, he lit up. Keepsake turns that lesson into a gentle
-              daily visit: talk about their life, never quiz them, never correct them.
+              Being asked &ldquo;Do you remember?&rdquo; only frustrated my grandfather. So my
+              family stopped asking and started simply <em>telling</em> him things. Keepsake turns
+              that lesson into a gentle daily visit: talk about their life, never quiz them, never
+              correct them.
             </p>
           </Reveal>
         </div>

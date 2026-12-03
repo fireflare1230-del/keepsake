@@ -4,7 +4,7 @@ This guide lists the published caregiving and reminiscence research that
 Lane's behavior draws on. Keepsake is a general wellness and family
 connection tool, not a medical device: it is designed using this research,
 and it has not itself been studied or shown to have any clinical effect.
-It has only been used by its builder with his own grandfather. It is written for
+So far only its builder has tested it, with made-up test profiles. It is written for
 both humans (caretakers, reviewers) and for the builder: **every rule here
 is enforced in the product** — in Lane's system prompt
 (`src/features/lane/prompt.ts`), in the scripted playbook
